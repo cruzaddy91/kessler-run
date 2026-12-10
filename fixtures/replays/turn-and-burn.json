@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "name": "turn-and-burn",
+  "description": "Constant thrust while turning right and firing, crossing the wrap seams at speed.",
+  "seed": 99,
+  "ticks": 1200,
+  "hashEvery": 60,
+  "initialHash": "6a5ac12f",
+  "final": {
+    "score": 1100,
+    "wave": 1,
+    "lives": 3,
+    "gameOver": false,
+    "hash": "a529c529"
+  },
+  "checkpoints": [
+    { "tick": 60, "hash": "817ffa6a" },
+    { "tick": 120, "hash": "8b7a5d9c" },
+    { "tick": 180, "hash": "cf116cd0" },
+    { "tick": 240, "hash": "b43a5df3" },
+    { "tick": 300, "hash": "f75cdef3" },
+    { "tick": 360, "hash": "338f610e" },
+    { "tick": 420, "hash": "f24a29e1" },
+    { "tick": 480, "hash": "df99476f" },
+    { "tick": 540, "hash": "fa5acbde" },
+    { "tick": 600, "hash": "4aaeca76" },
+    { "tick": 660, "hash": "ee836bfe" },
+    { "tick": 720, "hash": "6d86c6a2" },
+    { "tick": 780, "hash": "70ed5de7" },
+    { "tick": 840, "hash": "42bfdc4b" },
+    { "tick": 900, "hash": "1b28eacb" },
+    { "tick": 960, "hash": "8fe738c5" },
+    { "tick": 1020, "hash": "0ddc3bec" },
+    { "tick": 1080, "hash": "c523ba6b" },
+    { "tick": 1140, "hash": "8bf54a3e" },
+    { "tick": 1200, "hash": "a529c529" }
+  ],
+  "inputs": [
+    [14, 1200]
+  ]
+}

@@ -27,6 +27,23 @@ Work completed, in order:
 | AWS | bootstrap 9 resources, site 8 resources, `make deploy`, `make smoke` OK |
 | Live check | Chromium and WebKit, phone and desktop, 0 errors (see E2 for a harness-only false alarm) |
 
+## Phase 1, playable single-player game, 2026-12-10
+
+- **Started.** Phase 0 live; Phase 1 brief from the parent agent (original game, deterministic core).
+- **Type.** Additive. Branch `feat/phase-1-playable`, local commits only. No infra or AWS changes.
+- **Rollback.** Delete the branch. Nothing is deployed until the parent agent merges and ships.
+- **Goal.** `make verify` green, `make e2e` green in Chromium and WebKit at phone and desktop sizes,
+  golden replays pass, and the game is fun for a few minutes.
+- **Status.** In progress.
+
+Work completed, in order:
+
+| Step | Result |
+| --- | --- |
+| Simulation core | `web/src/sim/` with Q16.16 math, BigInt-built sine table, pure `step`, FNV-1a `hashState`, RLE input recording, headless `replay`, integer-only scripted pilot |
+| Unit and property tests | Fixed point, trig, collisions, splits, scoring, waves, lives; fast-check determinism, bounds, score monotonic; a source purity guard |
+| Golden replays | `npm run fixtures` writes 5 replays and the trig table to `fixtures/`; schema in `fixtures/replays/README.md` |
+
 ## Open
 
 - Create the GitHub repo, first push, apply the ruleset, set the four repository variables
