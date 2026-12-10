@@ -1,0 +1,38 @@
+# --- Secrets -----------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.tfvars
+!*.example.tfvars
+
+# --- Terraform ---------------------------------------------------------------
+# Provider caches and local state. The bootstrap stack keeps local state on purpose (it creates the
+# remote state bucket); it is gitignored because state can hold sensitive values.
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfplan
+
+# --- Node and Vite -----------------------------------------------------------
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# --- Python (later phases) ---------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# --- Test output -------------------------------------------------------------
+test-results/
+playwright-report/
+
+# --- OS and editor -----------------------------------------------------------
+.DS_Store
+*.swp
+.vscode/
+.idea/

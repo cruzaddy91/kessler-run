@@ -1,0 +1,53 @@
+:root {
+  --bg: #05070d;
+  --fg: #e8ecf5;
+  --muted: #8b93a7;
+  --accent: #f2a541;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  overflow: hidden;
+}
+
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+}
+
+.title {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.title h1 {
+  margin: 0;
+  font-size: clamp(2rem, 8vw, 4.5rem);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.title p {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: clamp(0.85rem, 2.5vw, 1rem);
+}
