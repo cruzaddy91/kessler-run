@@ -12,7 +12,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 6.73.0"
+      version = "~> 6.74.0"
     }
   }
   # The real bucket (kessler-run-tfstate-<account id>) is passed at init so the account id stays out
