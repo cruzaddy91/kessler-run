@@ -1,0 +1,36 @@
+[project]
+name = "kessler-sim"
+version = "0.2.0"
+description = "Python port of the Kessler Run deterministic simulation, used to verify submitted runs."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+  "hypothesis==6.170.17",
+  "pytest==9.2.0",
+  "ruff==0.17.6",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.8,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv]
+# Every resolved version must be at least 14 days old (repo supply chain rule, see SECURITY.md).
+exclude-newer = "2026-11-26T00:00:00Z"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = ["oracle: compares against the TypeScript simulation run through Node"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "S", "N"]
+ignore = ["S101"]
