@@ -20,12 +20,14 @@ dist/
 coverage/
 *.tsbuildinfo
 
-# --- Python (later phases) ---------------------------------------------------
+# --- Python and the Lambda build ---------------------------------------------
 __pycache__/
 *.py[cod]
 .venv/
 .pytest_cache/
 .ruff_cache/
+.hypothesis/
+/build/
 
 # --- Test output -------------------------------------------------------------
 test-results/
