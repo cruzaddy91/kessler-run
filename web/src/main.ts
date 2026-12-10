@@ -12,14 +12,24 @@ import {
 import { Sound } from './game/audio.ts'
 import { Effects } from './game/effects.ts'
 import { Input } from './game/input.ts'
-import type { FromWorker, RunRecord, ToWorker } from './game/protocol.ts'
+import { api, cleanName, type Ghost, type LeaderboardEntry, NAME_MAX, type RunResult, type Session } from './game/api.ts'
+import type { FromWorker, GhostView, RunRecord, ToWorker } from './game/protocol.ts'
 import { computeLayout, Renderer } from './game/render.ts'
 import { TICK_MS } from './game/runner.ts'
 
-// The main thread owns input, sound, DOM screens, and rendering. The simulation runs in a worker (ADR 0003);
-// this file only sends input bits and draws the snapshots that come back.
+// The main thread owns input, sound, DOM screens, rendering, and the leaderboard API. The simulation runs
+// in a worker (ADR 0003); this file only sends input bits and draws the snapshots that come back.
+//
+// The leaderboard is optional by design (ADR 0004). Every API call can fail, and the game never waits
+// on one for longer than a short timeout. When the API is unreachable the run is simply unranked.
 
-type Screen = 'title' | 'playing' | 'paused' | 'over'
+type Screen = 'title' | 'playing' | 'paused' | 'over' | 'board'
+
+/** What the current game counts for. Ranked games use a server seed; races replay a ghost's seed. */
+type Game =
+  | { kind: 'ranked'; session: Session }
+  | { kind: 'race'; session: Session; ghost: Ghost }
+  | { kind: 'unranked'; reason: 'custom-seed' | 'offline' }
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id)
@@ -46,6 +56,16 @@ const ui = {
   newBest: $('new-best'),
   mute: $('btn-mute'),
   pause: $('btn-pause'),
+  ghostScore: $('ghost-score'),
+  overKicker: $('over-kicker'),
+  raceResult: $('race-result'),
+  submitForm: $<HTMLFormElement>('submit-form'),
+  nameInput: $<HTMLInputElement>('player-name'),
+  submitBtn: $<HTMLButtonElement>('btn-submit'),
+  submitStatus: $('submit-status'),
+  board: $('board'),
+  boardStatus: $('board-status'),
+  boardList: $('board-list'),
 }
 
 const renderer = new Renderer(canvas)
@@ -61,7 +81,12 @@ let latest: State | null = null
 let prevShipAngle = 0
 let receivedAt = 0
 let lastRun: RunRecord | null = null
+let lastSubmit: RunResult | null = null
+let ghost: GhostView | null = null
+let game: Game = { kind: 'unranked', reason: 'offline' }
+let boardFrom: 'title' | 'over' = 'title'
 const BEST_KEY = 'kessler-run:best'
+const NAME_KEY = 'kessler-run:name'
 
 function send(msg: ToWorker): void {
   worker.postMessage(msg)
@@ -85,36 +110,115 @@ function writeBest(v: number): void {
 
 let best = readBest()
 
+function readName(): string {
+  try {
+    return localStorage.getItem(NAME_KEY)?.slice(0, NAME_MAX) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function writeName(v: string): void {
+  try {
+    localStorage.setItem(NAME_KEY, v)
+  } catch {
+    // The name is simply asked for again next time.
+  }
+}
+
 function setScreen(next: Screen): void {
   screen = next
   document.body.dataset.screen = next
   ui.title.hidden = next !== 'title'
   ui.paused.hidden = next !== 'paused'
   ui.over.hidden = next !== 'over'
+  ui.board.hidden = next !== 'board'
   ui.pause.setAttribute('aria-label', next === 'paused' ? 'Resume' : 'Pause')
 }
 
-function pickSeed(): number {
+/** A `?seed=` in the address plays that field, unranked, so a run can be repeated on purpose. */
+function customSeed(): number | null {
   const param = new URLSearchParams(location.search).get('seed')
-  if (param !== null && /^\d+$/.test(param)) return Number(param) >>> 0
+  return param !== null && /^\d+$/.test(param) ? Number(param) >>> 0 : null
+}
+
+function localSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0]!
 }
 
-function start(): void {
+// --- Sessions: fetched ahead of time, so Launch never waits on the network -----------------------
+
+/** A session must have this long left to be worth playing on (runs are capped at 20 minutes). */
+const SESSION_MARGIN_MS = 30 * 60 * 1000
+/** After a failed request, leave the API alone for a minute instead of retrying every game. */
+const BACKOFF_MS = 60_000
+/** Launch waits at most this long for a session still in flight, then plays unranked. */
+const LAUNCH_WAIT_MS = 1500
+
+let pendingSession: Promise<Session | null> | null = null
+let backoffUntil = 0
+
+function prefetchSession(): void {
+  if (pendingSession || customSeed() !== null || performance.now() < backoffUntil) return
+  pendingSession = api.createSession().then((r) => {
+    if (r.ok) return r.value
+    backoffUntil = performance.now() + BACKOFF_MS
+    return null
+  })
+}
+
+async function takeSession(): Promise<Session | null> {
+  prefetchSession()
+  const pending = pendingSession
+  pendingSession = null
+  if (!pending) return null
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), LAUNCH_WAIT_MS))
+  const s = await Promise.race([pending, timeout])
+  return s && s.expiresAt - Date.now() > SESSION_MARGIN_MS ? s : null
+}
+
+let starting = false
+
+async function start(race?: { session: Session; ghost: Ghost }): Promise<void> {
+  if (starting) return
+  starting = true
+  // Inside the click or key press, before any await, so browsers allow the audio to start.
   sound.unlock()
   sound.resume()
-  effects.clear()
-  latest = null
-  input.releaseAll()
-  send({ type: 'play', seed: pickSeed() })
-  setScreen('playing')
-  // A button that started the game keeps focus otherwise, and Space would click it again.
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  try {
+    const custom = customSeed()
+    let seed: number
+    if (race) {
+      game = { kind: 'race', session: race.session, ghost: race.ghost }
+      seed = race.session.seed
+    } else if (custom !== null) {
+      game = { kind: 'unranked', reason: 'custom-seed' }
+      seed = custom
+    } else {
+      const session = await takeSession()
+      game = session ? { kind: 'ranked', session } : { kind: 'unranked', reason: 'offline' }
+      seed = session ? session.seed : localSeed()
+    }
+    effects.clear()
+    latest = null
+    ghost = null
+    input.releaseAll()
+    send(game.kind === 'race' ? { type: 'play', seed, ghost: game.ghost.inputs } : { type: 'play', seed })
+    document.body.classList.toggle('race', game.kind === 'race')
+    setScreen('playing')
+    // A button that started the game keeps focus otherwise, and Space would click it again.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    // The next game's session, fetched while this one is played.
+    prefetchSession()
+  } finally {
+    starting = false
+  }
 }
 
 function togglePause(): void {
   if (screen === 'playing') pause()
   else if (screen === 'paused') resume()
+  else if (screen === 'board') closeBoard()
 }
 
 function pause(): void {
@@ -146,7 +250,7 @@ const input = new Input(
     bits: (held) => send({ type: 'input', held }),
     pulse: (bits) => send({ type: 'pulse', bits }),
     confirm: () => {
-      if (screen === 'title' || screen === 'over') start()
+      if (screen === 'title' || screen === 'over') void start()
       else if (screen === 'paused') resume()
     },
     pause: togglePause,
@@ -205,7 +309,7 @@ function onEvents(events: SimEvent[], audible: boolean): void {
 
 // --- HUD, written only when a value changes ------------------------------------------------------
 
-const shown = { score: -1, wave: -1, lives: -1, shield: '' }
+const shown = { score: -1, wave: -1, lives: -1, shield: '', ghost: -1 }
 
 function tugIcon(): SVGSVGElement {
   const NS = 'http://www.w3.org/2000/svg'
@@ -223,7 +327,11 @@ function tugIcon(): SVGSVGElement {
   return svg
 }
 
-function updateHud(s: State): void {
+function updateHud(s: State, g: GhostView | null): void {
+  if (g && g.score !== shown.ghost) {
+    shown.ghost = g.score
+    ui.ghostScore.textContent = g.score.toLocaleString('en-US')
+  }
   if (s.score !== shown.score) {
     shown.score = s.score
     ui.score.textContent = s.score.toLocaleString('en-US')
@@ -256,8 +364,15 @@ function updateHud(s: State): void {
   }
 }
 
+function setStatus(el: HTMLElement, text: string, tone: '' | 'ok' | 'error' = ''): void {
+  el.textContent = text
+  el.classList.toggle('is-ok', tone === 'ok')
+  el.classList.toggle('is-error', tone === 'error')
+}
+
 function showGameOver(run: RunRecord): void {
   lastRun = run
+  lastSubmit = null
   const isBest = run.score > best
   if (isBest) {
     best = run.score
@@ -268,9 +383,156 @@ function showGameOver(run: RunRecord): void {
   ui.finalBest.textContent = best.toLocaleString('en-US')
   ui.best.textContent = best.toLocaleString('en-US')
   ui.newBest.hidden = !isBest || run.score === 0
+
+  ui.overKicker.textContent = game.kind === 'race' ? 'Ghost race' : 'Game over'
+  ui.raceResult.hidden = game.kind !== 'race'
+  if (game.kind === 'race') {
+    const g = game.ghost
+    const diff = run.score - g.score
+    ui.raceResult.textContent =
+      diff > 0
+        ? `You beat ${g.name} by ${diff.toLocaleString('en-US')}`
+        : diff < 0
+          ? `${g.name} wins by ${(-diff).toLocaleString('en-US')}`
+          : `Dead heat with ${g.name}`
+  }
+
+  ui.submitBtn.disabled = false
+  if (game.kind === 'unranked') {
+    ui.submitForm.hidden = true
+    setStatus(
+      ui.submitStatus,
+      game.reason === 'custom-seed'
+        ? 'Custom seed runs are not ranked.'
+        : 'Leaderboard offline. Your best is saved on this device.',
+    )
+  } else {
+    ui.submitForm.hidden = false
+    if (!ui.nameInput.value) ui.nameInput.value = readName()
+    setStatus(ui.submitStatus, game.kind === 'race' ? 'Ghost races are verified but not ranked.' : '')
+  }
   input.releaseAll()
   sound.setEngine(false)
   setScreen('over')
+}
+
+let submitting = false
+
+async function submitRun(): Promise<void> {
+  const run = lastRun
+  if (!run || game.kind === 'unranked' || submitting || lastSubmit) return
+  const name = cleanName(ui.nameInput.value)
+  if (!name) {
+    setStatus(ui.submitStatus, 'Use 1 to 16 letters, digits, spaces, or . _ ! ? -', 'error')
+    ui.nameInput.focus()
+    return
+  }
+  writeName(name)
+  submitting = true
+  ui.submitBtn.disabled = true
+  setStatus(ui.submitStatus, 'Verifying your run on the server...')
+  const r = await api.submitRun({
+    sessionId: game.session.sessionId,
+    name,
+    ticks: run.ticks,
+    score: run.score,
+    finalHash: run.finalHash,
+    inputs: run.inputs,
+  })
+  submitting = false
+  ui.submitBtn.disabled = false
+  // A new game may have started while the request was in flight.
+  if (run !== lastRun) return
+  if (!r.ok) {
+    setStatus(ui.submitStatus, r.message, 'error')
+    return
+  }
+  lastSubmit = r.value
+  ui.submitForm.hidden = true
+  const v = r.value
+  let text = 'Verified and saved.'
+  if (v.race) text = v.race.beat ? `Verified. You beat ${v.race.name}.` : `Verified. ${v.race.name} keeps the lead.`
+  else if (v.rank) text = `Verified. Rank ${v.rank} on the leaderboard.`
+  setStatus(ui.submitStatus, text, 'ok')
+}
+
+// --- Leaderboard and ghost races ------------------------------------------------------------------
+
+/** The title demo keeps playing behind the leaderboard when it was opened from the title screen. */
+function demoVisible(): boolean {
+  return screen === 'title' || (screen === 'board' && boardFrom === 'title')
+}
+
+function closeBoard(): void {
+  setScreen(boardFrom)
+}
+
+async function openBoard(): Promise<void> {
+  boardFrom = screen === 'over' ? 'over' : 'title'
+  setScreen('board')
+  ui.boardList.replaceChildren()
+  setStatus(ui.boardStatus, 'Loading verified runs...')
+  const r = await api.leaderboard(10)
+  if (screen !== 'board') return
+  if (!r.ok) {
+    setStatus(ui.boardStatus, r.message, 'error')
+    return
+  }
+  if (r.value.length === 0) {
+    setStatus(ui.boardStatus, 'No verified runs yet. Be the first.')
+    return
+  }
+  setStatus(ui.boardStatus, '')
+  ui.boardList.replaceChildren(...r.value.map(boardRow))
+}
+
+function boardRow(e: LeaderboardEntry): HTMLLIElement {
+  // textContent only, never innerHTML: names come from other players.
+  const li = document.createElement('li')
+  li.className = 'board-row'
+  if (lastSubmit && lastSubmit.runId === e.runId) li.classList.add('is-mine')
+  const cell = (cls: string, text: string): HTMLSpanElement => {
+    const span = document.createElement('span')
+    span.className = cls
+    span.textContent = text
+    return span
+  }
+  const race = document.createElement('button')
+  race.type = 'button'
+  race.className = 'board-race'
+  race.textContent = 'Race'
+  race.setAttribute('aria-label', `Race the ghost of ${e.name}`)
+  race.addEventListener('click', () => void raceGhost(e))
+  li.append(
+    cell('board-rank', String(e.rank)),
+    cell('board-name', e.name),
+    cell('board-score', e.score.toLocaleString('en-US')),
+    cell('board-wave', `W${e.wave}`),
+    race,
+  )
+  return li
+}
+
+async function raceGhost(e: LeaderboardEntry): Promise<void> {
+  sound.unlock()
+  for (const b of ui.boardList.querySelectorAll('button')) b.disabled = true
+  setStatus(ui.boardStatus, `Loading the ghost of ${e.name}...`)
+  const [g, s] = await Promise.all([api.ghost(e.runId), api.createSession(e.runId)])
+  if (screen !== 'board') return
+  for (const b of ui.boardList.querySelectorAll('button')) b.disabled = false
+  if (!g.ok) {
+    setStatus(ui.boardStatus, g.message, 'error')
+    return
+  }
+  if (!s.ok) {
+    setStatus(ui.boardStatus, s.message, 'error')
+    return
+  }
+  if (g.value.seed !== s.value.seed) {
+    setStatus(ui.boardStatus, 'That ghost could not be loaded.', 'error')
+    return
+  }
+  await start({ session: s.value, ghost: g.value })
 }
 
 worker.onmessage = (e: MessageEvent<FromWorker>) => {
@@ -280,14 +542,15 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     return
   }
   // Ignore stale demo frames that arrive after a game has started, and the reverse.
-  const wantPlay = screen !== 'title'
+  const wantPlay = !demoVisible()
   if ((msg.mode === 'play') !== wantPlay) return
   latest = msg.state
   prevShipAngle = msg.prevShipAngle
+  ghost = msg.ghost
   receivedAt = performance.now()
   onEvents(msg.events, msg.mode === 'play' && screen === 'playing')
   if (msg.mode === 'play') {
-    updateHud(msg.state)
+    updateHud(msg.state, msg.ghost)
     sound.setEngine(screen === 'playing' && msg.state.ship.thrusting === 1)
   }
 }
@@ -340,7 +603,7 @@ function frame(now: number): void {
   if (screen !== 'paused') effects.update(dt)
   const alpha = screen === 'paused' ? 1 : Math.min(1, (now - receivedAt) / TICK_MS)
   renderer.draw(
-    { state: latest, prevShipAngle, alpha, time: now / 1000, reducedMotion, demo: screen === 'title' },
+    { state: latest, prevShipAngle, ghost, alpha, time: now / 1000, reducedMotion, demo: demoVisible() },
     effects,
   )
   requestAnimationFrame(frame)
@@ -348,9 +611,17 @@ function frame(now: number): void {
 
 // --- Buttons and lifecycle -----------------------------------------------------------------------
 
-$('btn-start').addEventListener('click', start)
-$('btn-again').addEventListener('click', start)
+$('btn-start').addEventListener('click', () => void start())
+$('btn-again').addEventListener('click', () => void start())
 $('btn-resume').addEventListener('click', resume)
+$('btn-board-title').addEventListener('click', () => void openBoard())
+$('btn-board-over').addEventListener('click', () => void openBoard())
+$('btn-board-back').addEventListener('click', closeBoard)
+ui.submitForm.addEventListener('submit', (e) => {
+  // Handled in script; the strict CSP (form-action 'none') would block a real form submission anyway.
+  e.preventDefault()
+  void submitRun()
+})
 ui.pause.addEventListener('click', togglePause)
 ui.mute.addEventListener('click', toggleMute)
 ui.mute.setAttribute('aria-pressed', String(sound.muted))
@@ -372,8 +643,14 @@ const debug = {
     debris: latest?.debris.length ?? 0,
     bullets: latest?.bullets.length ?? 0,
     muted: sound.muted,
+    game: game.kind,
+    seed: latest?.seed ?? null,
+    ghost: ghost
+      ? { tick: ghost.tick, score: ghost.score, phase: ghost.phase, alive: ghost.ship.alive, x: ghost.ship.x, y: ghost.ship.y }
+      : null,
   }),
   lastRun: () => lastRun,
+  lastSubmit: () => lastSubmit,
 }
 Object.defineProperty(window, 'kessler', { value: Object.freeze(debug) })
 
@@ -382,3 +659,4 @@ setScreen('title')
 layout()
 send({ type: 'demo', seed: 20261210 })
 requestAnimationFrame(frame)
+prefetchSession()

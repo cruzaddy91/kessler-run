@@ -4,87 +4,9 @@
 // tests never take screenshots. Playwright injects an inline style to take one, the strict CSP
 // blocks it, and that harness noise would look like a product error (error log E2 and E7).
 
-import { expect, type Page, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import idleDrift from '../../fixtures/replays/idle-drift.json' with { type: 'json' }
-
-type Snapshot = {
-  screen: string
-  tick: number
-  score: number
-  lives: number
-  wave: number
-  debris: number
-  bullets: number
-  muted: boolean
-  ship: { x: number; y: number; vx: number; vy: number; angle: number; alive: number } | null
-}
-
-type RunRecord = { seed: number; ticks: number; score: number; finalHash: string }
-
-declare global {
-  interface Window {
-    kessler: { snapshot(): Snapshot; lastRun(): RunRecord | null }
-  }
-}
-
-const snapshot = (page: Page): Promise<Snapshot> => page.evaluate(() => window.kessler.snapshot())
-
-function watchErrors(page: Page): string[] {
-  const errors: string[] = []
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text())
-  })
-  page.on('pageerror', (e) => errors.push(String(e)))
-  return errors
-}
-
-/** Tap on touch devices, click elsewhere. */
-async function press(page: Page, name: string, isMobile: boolean): Promise<void> {
-  const button = page.getByRole('button', { name, exact: true })
-  if (isMobile) await button.tap()
-  else await button.click()
-}
-
-/** Hold a pad down with a pointer for a while (touch pads listen to pointer events). */
-async function holdPad(page: Page, name: string, ms: number): Promise<void> {
-  const box = await page.getByRole('button', { name, exact: true }).boundingBox()
-  if (!box) throw new Error(`pad ${name} not visible`)
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-  await page.mouse.down()
-  await page.waitForTimeout(ms)
-  await page.mouse.up()
-}
-
-async function startGame(page: Page, isMobile: boolean, query = ''): Promise<void> {
-  await page.goto(`/${query}`)
-  await expect(page.locator('body')).toHaveAttribute('data-screen', 'title')
-  await press(page, 'Launch', isMobile)
-  await expect(page.locator('body')).toHaveAttribute('data-screen', 'playing')
-  await expect.poll(async () => (await snapshot(page)).tick, { timeout: 5000 }).toBeGreaterThan(10)
-}
-
-/** No horizontal scroll, and no visible element pokes past either side of the viewport. */
-async function expectNoHorizontalOverflow(page: Page): Promise<void> {
-  const report = await page.evaluate(() => {
-    const vw = window.innerWidth
-    const offenders: string[] = []
-    for (const el of document.querySelectorAll<HTMLElement>('body *')) {
-      const r = el.getBoundingClientRect()
-      const style = getComputedStyle(el)
-      if (r.width === 0 || style.visibility === 'hidden' || style.display === 'none') continue
-      if (r.left < -1 || r.right > vw + 1) offenders.push(`${el.tagName}.${el.className} ${r.left}..${r.right}`)
-    }
-    return {
-      vw,
-      scrollWidth: document.documentElement.scrollWidth,
-      visual: window.visualViewport ? Math.round(window.visualViewport.width) : vw,
-      offenders,
-    }
-  })
-  expect(report.offenders).toEqual([])
-  expect(report.scrollWidth).toBeLessThanOrEqual(report.vw)
-  expect(report.visual).toBe(report.vw)
-}
+import { expectNoHorizontalOverflow, holdPad, press, snapshot, startGame, watchErrors } from './helpers.ts'
 
 test.describe('Kessler Run', () => {
   test('title screen loads with the demo running behind it', async ({ page }) => {

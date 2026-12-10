@@ -6,6 +6,8 @@
   --steel: #b3c2d9;
   --accent: #f2a541;
   --accent-dim: rgba(242, 165, 65, 0.28);
+  --ghost: #8fd3ff;
+  --danger: #ff9b8a;
   --hud-h: 52px;
   --pads-h: 0px;
   --font: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
@@ -183,13 +185,28 @@ kbd {
   display: none;
 }
 
-body[data-screen='title'] .hud-cell {
+body[data-screen='title'] .hud-cell,
+body[data-screen='board'] .hud-cell {
   visibility: hidden;
 }
 
 body[data-screen='title'] #btn-pause,
-body[data-screen='over'] #btn-pause {
+body[data-screen='over'] #btn-pause,
+body[data-screen='board'] #btn-pause {
   display: none;
+}
+
+/* The ghost's score shows only during a ghost race, in the ghost's pale blue. */
+.hud-ghost {
+  display: none;
+}
+
+body.race .hud-ghost {
+  display: flex;
+}
+
+.hud-ghost .hud-value {
+  color: var(--ghost);
 }
 
 /* --- Overlays -------------------------------------------------------------------------------- */
@@ -342,6 +359,189 @@ h2 {
   color: #ffd59a;
 }
 
+/* --- Leaderboard, name prompt, ghost race -------------------------------------------------- */
+
+.link-btn {
+  margin: 12px auto 0;
+  display: block;
+  min-height: 40px;
+  padding: 8px 16px;
+  background: transparent;
+  border: 0;
+  color: var(--steel);
+  font-size: 0.85rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-decoration-color: var(--accent-dim);
+  text-underline-offset: 4px;
+}
+
+.link-btn:hover,
+.link-btn:focus-visible {
+  color: var(--accent);
+  outline: none;
+}
+
+.race-result {
+  margin: 12px 0 0;
+  font-size: 0.9rem;
+  letter-spacing: 0.08em;
+  color: var(--ghost);
+}
+
+.submit {
+  margin: 18px 0 0;
+  text-align: left;
+}
+
+.submit-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.submit-row {
+  display: flex;
+  gap: 8px;
+}
+
+.submit-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  background: rgba(5, 7, 13, 0.8);
+  border: 1px solid var(--accent-dim);
+  border-radius: 3px;
+  color: var(--fg);
+  font: inherit;
+  /* 16px or more stops iOS Safari zooming the page when the field takes focus. */
+  font-size: 16px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.submit-row input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.submit-btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 8px 16px;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  color: var(--bg);
+  font-size: 0.85rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.submit-btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.submit-status,
+.board-status {
+  margin: 12px 0 0;
+  min-height: 1.2em;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--steel);
+}
+
+.submit-status:empty {
+  min-height: 0;
+  margin: 0;
+}
+
+.submit-status.is-ok,
+.board-status.is-ok {
+  color: var(--accent);
+}
+
+.submit-status.is-error,
+.board-status.is-error {
+  color: var(--danger);
+}
+
+.card-board {
+  width: min(100%, 460px);
+}
+
+.board-list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.board-row {
+  display: grid;
+  grid-template-columns: 2.2em minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(242, 165, 65, 0.1);
+  font-size: 0.9rem;
+}
+
+.board-row.is-mine .board-name {
+  color: var(--accent);
+}
+
+.board-rank {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.board-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+}
+
+.board-score {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.board-wave {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.board-race {
+  min-height: 36px;
+  padding: 4px 10px;
+  background: transparent;
+  border: 1px solid rgba(143, 211, 255, 0.45);
+  border-radius: 3px;
+  color: var(--ghost);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.board-race:hover,
+.board-race:focus-visible {
+  border-color: var(--ghost);
+  outline: none;
+}
+
+.board-race:disabled {
+  opacity: 0.5;
+}
+
 /* --- Touch pads ------------------------------------------------------------------------------ */
 
 .pads {
@@ -363,7 +563,8 @@ body.touch .pads {
 }
 
 body.touch[data-screen='title'] .pads,
-body.touch[data-screen='over'] .pads {
+body.touch[data-screen='over'] .pads,
+body.touch[data-screen='board'] .pads {
   visibility: hidden;
 }
 

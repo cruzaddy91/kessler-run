@@ -69,4 +69,30 @@ describe('Runner fixed timestep', () => {
     expect(r.state.tick).toBe(800)
     expect(r.record().ticks).toBe(0)
   })
+
+  it('steps a ghost in lockstep with the live game and stops it when its recording ends', () => {
+    // Record an idle run on seed 19, then race it with the same (empty) input: both must match.
+    const solo = new Runner(19, 'play')
+    let over = null
+    for (let i = 0; i < 400 && !over; i++) over = solo.advance(TICK_MS * MAX_CATCH_UP).over
+    expect(over).not.toBeNull()
+    const race = new Runner(19, 'play', over!.inputs)
+    race.setHeld(INPUT.LEFT)
+    for (let i = 0; i < 10; i++) race.advance(TICK_MS * MAX_CATCH_UP)
+    const g = race.ghostView()!
+    expect(g.tick).toBe(race.state.tick)
+    // The player turned and the ghost did not, so they differ even though they share a seed.
+    expect(g.ship.angle).not.toBe(race.state.ship.angle)
+
+    // Past the end of its recording the ghost freezes on its last tick.
+    for (let i = 0; i < 400; i++) race.advance(TICK_MS * MAX_CATCH_UP)
+    expect(race.ghostView()!.tick).toBe(over!.ticks)
+    expect(race.ghostView()!.score).toBe(over!.score)
+  })
+
+  it('has no ghost in solo play or demo mode', () => {
+    expect(new Runner(1, 'play').ghostView()).toBeNull()
+    expect(new Runner(1, 'demo', [[0, 10]]).ghostView()).toBeNull()
+    expect(new Runner(1, 'play', []).ghostView()).toBeNull()
+  })
 })
