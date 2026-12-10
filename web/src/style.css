@@ -1,13 +1,23 @@
 :root {
   --bg: #05070d;
+  --panel: rgba(8, 12, 24, 0.86);
   --fg: #e8ecf5;
   --muted: #8b93a7;
+  --steel: #b3c2d9;
   --accent: #f2a541;
+  --accent-dim: rgba(242, 165, 65, 0.28);
+  --hud-h: 52px;
+  --pads-h: 0px;
+  --font: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   color-scheme: dark;
 }
 
 * {
   box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 html,
@@ -16,38 +26,456 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--fg);
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-family: var(--font);
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.app {
+  position: fixed;
+  inset: 0;
   overflow: hidden;
 }
 
 canvas {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
   display: block;
+  touch-action: none;
 }
 
-.title {
-  position: fixed;
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+kbd {
+  font: inherit;
+  padding: 0 0.35em;
+  border: 1px solid var(--accent-dim);
+  border-radius: 3px;
+  color: var(--fg);
+}
+
+/* --- HUD ------------------------------------------------------------------------------------- */
+
+.hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--hud-h);
+  padding: 0 max(12px, env(safe-area-inset-left)) 0 max(12px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 3vw, 36px);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.hud-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hud-label {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.hud-value {
+  font-size: clamp(15px, 2.2vw, 20px);
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-lives {
+  display: flex;
+  gap: 3px;
+  height: 20px;
+  align-items: center;
+}
+
+.hud-lives svg {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+
+.meter {
+  display: block;
+  width: clamp(44px, 9vw, 90px);
+  height: 6px;
+  margin-top: 6px;
+  border: 1px solid var(--accent-dim);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.meter-fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+}
+
+.meter.is-charging .meter-fill {
+  background: var(--muted);
+}
+
+.meter.is-active .meter-fill {
+  background: #ffd59a;
+}
+
+.hud-buttons {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.icon-btn {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 1px solid var(--accent-dim);
+  border-radius: 6px;
+  color: var(--accent);
+}
+
+.icon-btn:hover,
+.icon-btn:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.icon {
+  width: 22px;
+  height: 22px;
+}
+
+.icon-sound .cross {
+  display: none;
+}
+
+.icon-btn[aria-pressed='true'] .icon-sound .cross {
+  display: inline;
+}
+
+.icon-btn[aria-pressed='true'] .icon-sound .waves {
+  display: none;
+}
+
+body[data-screen='title'] .hud-cell {
+  visibility: hidden;
+}
+
+body[data-screen='title'] #btn-pause,
+body[data-screen='over'] #btn-pause {
+  display: none;
+}
+
+/* --- Overlays -------------------------------------------------------------------------------- */
+
+.overlay {
+  position: absolute;
   inset: 0;
   display: grid;
-  place-content: center;
-  text-align: center;
-  padding: 0 16px;
+  place-items: center;
+  padding: calc(var(--hud-h) + 8px) 16px 16px;
+  z-index: 3;
   pointer-events: none;
 }
 
-.title h1 {
+.card {
+  pointer-events: auto;
+  width: min(100%, 520px);
+  max-height: 100%;
+  overflow: auto;
+  padding: clamp(20px, 4vw, 36px);
+  background: var(--panel);
+  border: 1px solid var(--accent-dim);
+  border-radius: 4px;
+  text-align: center;
+}
+
+.card-small {
+  width: min(100%, 380px);
+}
+
+.kicker {
+  margin: 0 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+h1,
+h2 {
   margin: 0;
-  font-size: clamp(2rem, 8vw, 4.5rem);
-  letter-spacing: 0.2em;
+  font-weight: 600;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--accent);
 }
 
-.title p {
-  margin: 0.75rem 0 0;
+h1 {
+  font-size: clamp(1.9rem, 7.5vw, 3.4rem);
+}
+
+h2 {
+  font-size: clamp(1.4rem, 5vw, 2rem);
+}
+
+.lede {
+  margin: 14px auto 0;
+  max-width: 40ch;
+  font-size: clamp(0.82rem, 2.4vw, 0.95rem);
+  line-height: 1.55;
+  color: var(--steel);
+}
+
+.cta {
+  margin: 22px auto 0;
+  display: block;
+  min-width: 180px;
+  padding: 12px 28px;
+  background: transparent;
+  border: 1.5px solid var(--accent);
+  border-radius: 3px;
+  color: var(--accent);
+  font-size: 1rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.cta:hover,
+.cta:focus-visible {
+  background: var(--accent);
+  color: var(--bg);
+  outline: none;
+}
+
+.keys {
+  margin: 22px auto 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 18px;
+  max-width: 400px;
+  font-size: 12px;
+  text-align: left;
+}
+
+.keys div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.keys dt {
   color: var(--muted);
-  font-size: clamp(0.85rem, 2.5vw, 1rem);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.keys dd {
+  margin: 0;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.touch-hint {
+  display: none;
+  margin: 18px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.best,
+.hint,
+.meta {
+  margin: 16px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.final {
+  margin: 18px 0 0;
+  font-size: 1rem;
+  color: var(--steel);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.final strong {
+  display: block;
+  margin-top: 4px;
+  font-size: clamp(2rem, 9vw, 2.8rem);
+  color: var(--accent);
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.new-best {
+  margin: 10px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #ffd59a;
+}
+
+/* --- Touch pads ------------------------------------------------------------------------------ */
+
+.pads {
+  display: none;
+}
+
+body.touch .pads {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 12px max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  z-index: 2;
+  touch-action: none;
+}
+
+body.touch[data-screen='title'] .pads,
+body.touch[data-screen='over'] .pads {
+  visibility: hidden;
+}
+
+body.touch .keys,
+body.touch .hint {
+  display: none;
+}
+
+body.touch .touch-hint {
+  display: block;
+}
+
+.pad-group {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+/* Shield sits above thrust so the right-hand cluster stays narrow enough for a 360 px phone. */
+.pad-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.pad-btn {
+  width: 70px;
+  height: 70px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: rgba(8, 12, 24, 0.55);
+  border: 1.5px solid var(--accent-dim);
+  border-radius: 50%;
+  color: var(--accent);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  touch-action: none;
+}
+
+.pad-btn .icon {
+  width: 28px;
+  height: 28px;
+}
+
+.pad-btn.is-down {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+}
+
+.pad-fire {
+  width: 84px;
+  height: 84px;
+  border-color: var(--accent);
+}
+
+.pad-small {
+  width: 52px;
+  height: 52px;
+  font-size: 8px;
+}
+
+/* Landscape phones: pads sit in the side margins beside the square field. */
+@media (orientation: landscape) {
+  body.touch .pads {
+    pointer-events: none;
+  }
+
+  body.touch .pad-group {
+    pointer-events: auto;
+  }
+
+  body.touch .pad-btn {
+    width: 60px;
+    height: 60px;
+  }
+
+  body.touch .pad-fire {
+    width: 72px;
+    height: 72px;
+  }
+
+  body.touch .pad-small {
+    width: 46px;
+    height: 46px;
+  }
+}
+
+@media (max-width: 420px) {
+  .hud {
+    gap: 10px;
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.noscript {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  color: var(--accent);
 }

@@ -2,20 +2,108 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Kessler Run, an original space shooter built end to end." />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Kessler Run, an original space shooter built end to end. Clear the debris before it multiplies." />
     <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05070d" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Kessler Run</title>
   </head>
-  <body>
-    <main>
+  <body data-screen="title">
+    <main class="app">
       <canvas id="field" aria-label="Kessler Run playfield" role="img"></canvas>
-      <div class="title">
-        <h1>Kessler Run</h1>
-        <p>Phase 0. The field is up. The ship is next.</p>
+
+      <header class="hud" id="hud">
+        <div class="hud-cell">
+          <span class="hud-label">Salvage</span>
+          <span class="hud-value" id="score">0</span>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-label">Wave</span>
+          <span class="hud-value" id="wave">1</span>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-label">Tugs</span>
+          <span class="hud-lives" id="lives" aria-label="3 tugs left"></span>
+        </div>
+        <div class="hud-cell hud-shield">
+          <span class="hud-label">Shield</span>
+          <span class="meter" id="shield-meter"><span class="meter-fill" id="shield-fill"></span></span>
+        </div>
+        <div class="hud-buttons">
+          <button class="icon-btn" id="btn-mute" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute (M)">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="icon icon-sound">
+              <path d="M4 9h4l5-4v14l-5-4H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+              <path class="waves" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+              <path class="cross" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button class="icon-btn" id="btn-pause" type="button" aria-label="Pause" title="Pause (P)">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="icon">
+              <path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <section class="overlay" id="title" aria-labelledby="title-heading">
+        <div class="card">
+          <p class="kicker">Low orbit salvage</p>
+          <h1 id="title-heading">Kessler Run</h1>
+          <p class="lede">Every collision up here makes more debris. Fly the salvage tug and clear the field before it buries the orbit.</p>
+          <button class="cta" id="btn-start" type="button">Launch</button>
+          <dl class="keys">
+            <div><dt>Turn</dt><dd><kbd>A</kbd> <kbd>D</kbd> or arrows</dd></div>
+            <div><dt>Thrust</dt><dd><kbd>W</kbd> or up</dd></div>
+            <div><dt>Fire</dt><dd><kbd>Space</kbd></dd></div>
+            <div><dt>Shield</dt><dd><kbd>S</kbd> or down</dd></div>
+            <div><dt>Pause</dt><dd><kbd>P</kbd></dd></div>
+            <div><dt>Mute</dt><dd><kbd>M</kbd></dd></div>
+          </dl>
+          <p class="touch-hint">Steer with the left pads. Thrust, fire, and shield on the right.</p>
+          <p class="best">Best salvage <span id="best">0</span></p>
+        </div>
+      </section>
+
+      <section class="overlay" id="paused" aria-labelledby="paused-heading" hidden>
+        <div class="card card-small">
+          <h2 id="paused-heading">Paused</h2>
+          <button class="cta" id="btn-resume" type="button">Resume</button>
+          <p class="hint">Press <kbd>P</kbd> to resume</p>
+        </div>
+      </section>
+
+      <section class="overlay" id="over" aria-labelledby="over-heading" hidden>
+        <div class="card card-small">
+          <p class="kicker">Game over</p>
+          <h2 id="over-heading">Tug lost</h2>
+          <p class="final">Salvage <strong id="final-score">0</strong></p>
+          <p class="meta">Wave <span id="final-wave">1</span>, best <span id="final-best">0</span></p>
+          <p class="new-best" id="new-best" hidden>New best</p>
+          <button class="cta" id="btn-again" type="button">Play again</button>
+          <p class="hint">Press <kbd>Enter</kbd> to play again</p>
+        </div>
+      </section>
+
+      <div class="pads" id="pads">
+        <div class="pad-group">
+          <button class="pad-btn" type="button" data-bit="1" aria-label="Turn left">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="icon"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+          <button class="pad-btn" type="button" data-bit="2" aria-label="Turn right">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="icon"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+        </div>
+        <div class="pad-group">
+          <div class="pad-stack">
+            <button class="pad-btn pad-small" type="button" data-bit="16" aria-label="Shield">Shield</button>
+            <button class="pad-btn" type="button" data-bit="4" aria-label="Thrust">Thrust</button>
+          </div>
+          <button class="pad-btn pad-fire" type="button" data-bit="8" aria-label="Fire">Fire</button>
+        </div>
       </div>
     </main>
+    <noscript><p class="noscript">Kessler Run needs JavaScript to play.</p></noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

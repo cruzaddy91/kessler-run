@@ -1,0 +1,109 @@
+// Fixed-timestep driver for the simulation (ADR 0003).
+//
+// Intent: wall-clock time arrives in uneven chunks (timer jitter, a busy tab), but the simulation
+// must advance in exact 1/60 s ticks so a run means the same thing everywhere. An accumulator collects
+// elapsed time and spends it one whole tick at a time; leftover time waits for the next call. The
+// backlog is capped so a long stall never triggers a burst of catch-up ticks (the spiral of death).
+// This class has no timers or messaging, so it is unit tested directly; the worker only wires it up.
+
+import {
+  createInitialState,
+  createPilot,
+  hashHex,
+  hashState,
+  InputRecorder,
+  PHASE,
+  type Pilot,
+  type SimEvent,
+  type State,
+  step,
+  TICK_HZ,
+} from '../sim/index.ts'
+import type { RunRecord } from './protocol.ts'
+
+export const TICK_MS = 1000 / TICK_HZ
+const EPSILON_MS = 1e-6
+/** At most this many ticks per advance call; older backlog is dropped. */
+export const MAX_CATCH_UP = 8
+
+export type Mode = 'play' | 'demo'
+
+export type Advance = {
+  steps: number
+  events: SimEvent[]
+  /** Set once, on the call where a played run reaches game over. */
+  over: RunRecord | null
+}
+
+export class Runner {
+  readonly mode: Mode
+  state: State
+  prevShipAngle: number
+  private acc = 0
+  private held = 0
+  private pulse = 0
+  private readonly recorder: InputRecorder
+  private readonly pilot: Pilot | null
+  private reported = false
+
+  constructor(seed: number, mode: Mode) {
+    this.mode = mode
+    this.state = createInitialState(seed)
+    this.prevShipAngle = this.state.ship.angle
+    this.recorder = new InputRecorder(seed)
+    this.pilot = mode === 'demo' ? createPilot(seed ^ 0x9e3779b9, 5) : null
+  }
+
+  setHeld(bits: number): void {
+    this.held = bits
+  }
+
+  addPulse(bits: number): void {
+    this.pulse |= bits
+  }
+
+  /** Fraction of a tick already accumulated, in [0, 1). */
+  get alpha(): number {
+    return this.acc / TICK_MS
+  }
+
+  /** Spend elapsed wall time on whole ticks. */
+  advance(elapsedMs: number): Advance {
+    this.acc = Math.min(this.acc + Math.max(0, elapsedMs), TICK_MS * MAX_CATCH_UP)
+    const events: SimEvent[] = []
+    let steps = 0
+    let over: RunRecord | null = null
+    // TICK_MS is 16.666..., so repeated subtraction leaves rounding dust; the epsilon keeps a full
+    // tick's worth of time from being read as slightly less than one tick.
+    while (this.acc >= TICK_MS - EPSILON_MS) {
+      this.acc = Math.max(0, this.acc - TICK_MS)
+      const playing = this.state.phase === PHASE.PLAYING
+      let bits = 0
+      if (playing) bits = this.pilot ? this.pilot(this.state) : this.held | this.pulse
+      this.pulse = 0
+      // Only ticks that can change the outcome are recorded; the post-game drift is not.
+      if (playing && this.mode === 'play') this.recorder.push(bits)
+      this.prevShipAngle = this.state.ship.angle
+      this.state = step(this.state, bits)
+      events.push(...this.state.events)
+      steps += 1
+      if (this.mode === 'play' && !this.reported && this.state.phase === PHASE.GAME_OVER) {
+        this.reported = true
+        over = this.record()
+      }
+    }
+    return { steps, events, over }
+  }
+
+  /** The run so far as a replayable record. */
+  record(): RunRecord {
+    return {
+      seed: this.recorder.seed,
+      ticks: this.recorder.ticks,
+      score: this.state.score,
+      wave: this.state.wave,
+      finalHash: hashHex(hashState(this.state)),
+      inputs: this.recorder.pairs.map(([b, n]) => [b, n]),
+    }
+  }
+}
