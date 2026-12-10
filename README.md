@@ -29,7 +29,7 @@
 | **What** | A browser space shooter. One ship, a wrap-around field, and orbital debris that breaks into more debris every time it is hit. |
 | **Why** | To take one small game through the whole lifecycle a production team runs: design, build, test, deploy, operate, and maintain. |
 | **Owner** | Addy Cruz |
-| **Status** | Phase 0, scaffold and deploy pipeline |
+| **Status** | Phase 0 live at <https://d6ubgcr4yvwsu.cloudfront.net> |
 
 The name comes from Kessler syndrome, where one collision in orbit creates debris that causes more
 collisions. That is the core loop of the game.

@@ -13,7 +13,7 @@ See [2_ERROR_LOG.md](2_ERROR_LOG.md).
 - **Type.** Additive. New repository, new AWS resources tagged `Project=kessler-run`.
 - **Rollback.** `terraform destroy` on `infra/site`, then `infra/bootstrap`; delete the repo.
 - **Goal.** `make verify` green, site live on CloudFront, `make smoke` green, CI deploys on `main`.
-- **Status.** IN PROGRESS. Code done and verified locally; AWS apply and first push are Addy's steps.
+- **Status.** LIVE 2026-12-10 at <https://d6ubgcr4yvwsu.cloudfront.net>. GitHub repo and first push remain.
 
 Work completed, in order:
 
@@ -24,8 +24,9 @@ Work completed, in order:
 | Infra | Terraform bootstrap (state, OIDC role, budget) and site (S3, CloudFront, OAC, headers); validate green |
 | CI | web, infra, OIDC deploy job; CodeQL; Dependabot; ruleset |
 | Docs | README, SECURITY, CHANGELOG, ADR 0001 and 0002 |
+| AWS | bootstrap 9 resources, site 8 resources, `make deploy`, `make smoke` OK |
+| Live check | Chromium and WebKit, phone and desktop, 0 errors (see E2 for a harness-only false alarm) |
 
 ## Open
 
-- Addy applies `infra/bootstrap` and `infra/site`, runs `make deploy` and `make smoke`
 - Create the GitHub repo, first push, apply the ruleset, set the four repository variables
