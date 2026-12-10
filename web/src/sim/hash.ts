@@ -1,6 +1,6 @@
 // A stable 32-bit fingerprint of the game state, for replay verification.
 //
-// Intent: two implementations agree on a run when they agree on this hash at every checkpoint. The
+// Intent. Two implementations agree on a run when they agree on this hash at every checkpoint. The
 // hash is FNV-1a (32-bit) over a fixed sequence of integers, each fed as 4 bytes, least significant
 // byte first. The field order below is the contract with the Python port and the golden replays; it
 // is documented in fixtures/replays/README.md. Events are derived output and are not hashed.

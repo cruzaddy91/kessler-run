@@ -16,7 +16,7 @@ import type { FromWorker, RunRecord, ToWorker } from './game/protocol.ts'
 import { computeLayout, Renderer } from './game/render.ts'
 import { TICK_MS } from './game/runner.ts'
 
-// Main thread: input, sound, DOM screens, and rendering. The simulation runs in a worker (ADR 0003);
+// The main thread owns input, sound, DOM screens, and rendering. The simulation runs in a worker (ADR 0003);
 // this file only sends input bits and draws the snapshots that come back.
 
 type Screen = 'title' | 'playing' | 'paused' | 'over'
@@ -156,7 +156,7 @@ const input = new Input(
   pads,
 )
 
-// --- Events from the simulation: effects and sound only ---------------------------------------
+// --- Events from the simulation drive effects and sound only ---------------------------------------
 
 function onEvents(events: SimEvent[], audible: boolean): void {
   for (const e of events) {
@@ -203,7 +203,7 @@ function onEvents(events: SimEvent[], audible: boolean): void {
   }
 }
 
-// --- HUD: written only when a value changes ------------------------------------------------------
+// --- HUD, written only when a value changes ------------------------------------------------------
 
 const shown = { score: -1, wave: -1, lives: -1, shield: '' }
 
@@ -213,7 +213,7 @@ function tugIcon(): SVGSVGElement {
   svg.setAttribute('viewBox', '-20 -20 40 40')
   svg.setAttribute('aria-hidden', 'true')
   const path = document.createElementNS(NS, 'path')
-  // The renderer's tug outline, turned to point up: hull, then the two grapple arms.
+  // The renderer's tug outline, turned to point up. Hull first, then the two grapple arms.
   path.setAttribute('d', 'M-6 -7L-8 7L-4 11L4 11L8 7L6 -7ZM-6 -7L-9 -15L-4 -18M6 -7L9 -15L4 -18')
   path.setAttribute('fill', 'none')
   path.setAttribute('stroke', 'currentColor')

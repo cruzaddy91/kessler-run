@@ -1,6 +1,6 @@
 // Debris outlines, drawn from each piece's shape seed.
 //
-// Intent: debris should read as wreckage (torn hull plates, panel fragments), not as rocks. Each piece
+// Intent. Debris should read as wreckage (torn hull plates, panel fragments), not as rocks. Each piece
 // carries a 32-bit shape seed in the simulation; the renderer turns it into an angular polygon with
 // parallel plating lines. The outline is cosmetic, so it is built with plain floats and cached. The
 // simulation collides on the size class radius only.

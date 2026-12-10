@@ -1,4 +1,4 @@
-// Property tests: invariants that must hold for any seed and any input sequence, not just the cases
+// Property tests check invariants that must hold for any seed and any input sequence, not just the cases
 // written by hand. fast-check generates the seeds and inputs and shrinks any failure to a minimal one.
 
 import fc from 'fast-check'

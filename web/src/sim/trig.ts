@@ -1,12 +1,12 @@
 // Integer sine and cosine from a lookup table (ADR 0001).
 //
-// Intent: Math.sin can differ in the last bit between engines and languages, so the simulation never
+// Intent. Math.sin can differ in the last bit between engines and languages, so the simulation never
 // calls it. Instead this module builds a 1024-entry Q16.16 sine table once, at load, with BigInt
 // arithmetic only (a Taylor series over a 45-digit constant for pi). BigInt math is exact, so every
 // engine builds the identical table. The table is also written to fixtures/trig for the Python port,
 // and a unit test pins its checksum.
 //
-// Angles are binary angles: one full turn is 65536, so an angle is a Q16.16 count of turns with the
+// Angles are binary angles, where one full turn is 65536, so an angle is a Q16.16 count of turns with the
 // whole-turn part masked off. 0 points along +x, and because screen y grows downward, increasing the
 // angle turns clockwise on screen. The table index is the top 10 bits of the angle.
 

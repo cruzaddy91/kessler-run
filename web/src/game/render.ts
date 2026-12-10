@@ -1,6 +1,6 @@
 // Canvas renderer. Reads simulation snapshots and never writes them (ADR 0001).
 //
-// Intent: the simulation only knows integer positions at 60 Hz ticks. The screen refreshes at its own
+// Intent. The simulation only knows integer positions at 60 Hz ticks. The screen refreshes at its own
 // rate, so each frame draws every object part of the way through the current tick. Motion within a
 // tick is linear (position += velocity), so the in-between position is the current position minus the
 // remaining fraction of one velocity step. Objects near an edge are also drawn on the opposite side so
@@ -132,7 +132,7 @@ export class Renderer {
     ctx.globalAlpha = 1
   }
 
-  /** A dim planet limb along the bottom of the field: the low orbit the tug works in. */
+  /** A dim planet limb along the bottom of the field, the low orbit the tug works in. */
   private drawFieldBackdrop(px: number): void {
     const { ctx } = this
     ctx.save()
@@ -264,7 +264,7 @@ export class Renderer {
     ctx.lineCap = 'butt'
   }
 
-  /** The salvage tug: a squat hull, two forward grapple arms, and a rear engine block. */
+  /** The salvage tug, with a squat hull, two forward grapple arms, and a rear engine block. */
   private drawShip(view: View, px: number): void {
     const s = view.state!
     const ship = s.ship
@@ -314,7 +314,7 @@ export class Renderer {
       ctx.lineTo(-7, 7)
       ctx.lineTo(6, 6)
       ctx.closePath()
-      // Grapple arms: two open jaws reaching forward past the nose.
+      // Grapple arms, two open jaws reaching forward past the nose.
       ctx.moveTo(6, -6)
       ctx.lineTo(13, -10)
       ctx.lineTo(19, -7)
@@ -368,7 +368,7 @@ export class Renderer {
       ctx.stroke()
     }
     ctx.globalAlpha = 1
-    // Score popups: at least 11 CSS pixels tall so they stay legible on a phone.
+    // Score popups stay at least 11 CSS pixels tall so they are legible on a phone.
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.font = `600 ${Math.max(20, 11 * px)}px ${FONT}`

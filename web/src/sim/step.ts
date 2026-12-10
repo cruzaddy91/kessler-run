@@ -1,12 +1,12 @@
-// The deterministic tick: step(state, input) returns the next state.
+// The deterministic tick. step(state, input) returns the next state.
 //
-// Intent: one pure function owns every rule of the game. It never reads the clock, the DOM, or
+// Intent. One pure function owns every rule of the game. It never reads the clock, the DOM, or
 // Math.random, and it never mutates its argument, so the same state and the same input bits always
 // produce the same next state. The browser, the replay verifier, and the Python port all run this
 // exact sequence, so the order of the phases below is part of the contract. Change it only together
 // with the golden replays.
 //
-// Order within a tick:
+// The order within one tick is fixed as follows.
 //   1. ship controls (turn, thrust, shield), then ship motion and drag
 //   2. bullets move and expire, then the ship may fire
 //   3. debris moves and spins
@@ -73,7 +73,7 @@ function emit(s: State, kind: EventKind, x: number, y: number, size = 0): void {
   s.events.push({ kind, x, y, size })
 }
 
-/** Large-piece speed for a wave: grows linearly, then holds at the cap. */
+/** Large-piece speed for a wave. It grows linearly, then holds at the cap. */
 export function waveSpeed(wave: number): number {
   return Math.min(WAVE_BASE_SPEED + WAVE_SPEED_STEP * (wave - 1), WAVE_MAX_SPEED)
 }
@@ -118,7 +118,7 @@ function spawnWave(s: State): void {
   emit(s, EVENT.WAVE_STARTED, s.ship.x, s.ship.y, s.wave)
 }
 
-/** The state at tick 0 for a seed: wave 1 already spawned. */
+/** The state at tick 0 for a seed, with wave 1 already spawned. */
 export function createInitialState(seed: number): State {
   const s: State = {
     seed: seed >>> 0,

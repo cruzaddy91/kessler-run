@@ -2,7 +2,7 @@
 
 import type { RlePair, SimEvent, State } from '../sim/index.ts'
 
-/** A finished run: everything a server needs to replay and verify it. */
+/** A finished run, with everything a server needs to replay and verify it. */
 export type RunRecord = {
   seed: number
   ticks: number

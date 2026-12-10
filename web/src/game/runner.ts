@@ -1,6 +1,6 @@
 // Fixed-timestep driver for the simulation (ADR 0003).
 //
-// Intent: wall-clock time arrives in uneven chunks (timer jitter, a busy tab), but the simulation
+// Intent. Wall-clock time arrives in uneven chunks (timer jitter, a busy tab), but the simulation
 // must advance in exact 1/60 s ticks so a run means the same thing everywhere. An accumulator collects
 // elapsed time and spends it one whole tick at a time; leftover time waits for the next call. The
 // backlog is capped so a long stall never triggers a burst of catch-up ticks (the spiral of death).

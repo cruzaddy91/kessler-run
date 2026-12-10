@@ -2,11 +2,11 @@
 //
 // Usage (from web/): npm run fixtures
 //
-// Intent: the fixtures are the contract between the TypeScript simulation and the Python port in
+// Intent. The fixtures are the contract between the TypeScript simulation and the Python port in
 // Phase 2 (ADR 0001). Each replay stores a seed and the input bits for every tick, plus the expected
 // state hash every HASH_EVERY ticks and at the end. Inputs come from the integer-only scripted pilot
 // or an integer input generator, so running this script on any machine writes identical files.
-// Regenerate only on purpose: a change here means the rules changed.
+// Regenerate only on purpose, because a change here means the rules changed.
 //
 // Node runs the TypeScript sources directly (built-in type stripping, Node 22.18 or newer).
 
@@ -45,7 +45,7 @@ function record(seed, source, done) {
   return inputs
 }
 
-/** Held, sticky random inputs: like a person mashing keys, but from an integer generator. */
+/** Held, sticky random inputs, like a person mashing keys, but from an integer generator. */
 function masher(seed) {
   let rng = seed >>> 0
   let bits = 0

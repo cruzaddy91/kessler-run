@@ -1,6 +1,6 @@
 // Input recording and headless replay.
 //
-// Intent: a run is fully described by its seed and the input bits for every tick. That is all a
+// Intent. A run is fully described by its seed and the input bits for every tick. That is all a
 // client has to submit for a score to be verified, and all the golden fixtures store. Inputs change
 // rarely between ticks, so they are stored run-length encoded as [bits, count] pairs.
 
@@ -53,13 +53,13 @@ export type ReplayResult = {
   score: number
   ticks: number
   gameOver: boolean
-  /** hashState after each tick: hashes[0] is after tick 1. */
+  /** hashState after each tick, so hashes[0] is after tick 1. */
   hashes: number[]
   finalHash: number
   state: State
 }
 
-/** Run a whole recording headlessly from its seed. Pure: no clock, no DOM, no randomness. */
+/** Run a whole recording headlessly from its seed. Pure, with no clock, DOM, or randomness. */
 export function replay(seed: number, inputs: readonly number[]): ReplayResult {
   let s = createInitialState(seed)
   const hashes: number[] = []

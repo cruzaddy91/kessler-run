@@ -1,7 +1,7 @@
 // End-to-end checks of the built game in Chromium and WebKit, at phone and desktop sizes.
 //
 // Console errors are collected from page load and asserted empty at the end of every test. These
-// tests never take screenshots: Playwright injects an inline style to take one, the strict CSP
+// tests never take screenshots. Playwright injects an inline style to take one, the strict CSP
 // blocks it, and that harness noise would look like a product error (error log E2 and E7).
 
 import { expect, type Page, test } from '@playwright/test'
@@ -93,7 +93,7 @@ test.describe('Kessler Run', () => {
     await expect(page.getByRole('heading', { name: 'Kessler Run' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Launch' })).toBeVisible()
     await expect(page.locator('body')).toHaveAttribute('data-screen', 'title')
-    // The worker is alive: demo frames keep arriving.
+    // The worker is alive, so demo frames keep arriving.
     await expect.poll(async () => (await snapshot(page)).tick, { timeout: 5000 }).toBeGreaterThan(30)
     await expectNoHorizontalOverflow(page)
     expect(errors).toEqual([])
@@ -200,7 +200,7 @@ test.describe('Kessler Run', () => {
     test.skip(isMobile, 'one engine-wide run per browser is enough; it takes about 30 seconds')
     test.setTimeout(90_000)
     const errors = watchErrors(page)
-    // The idle-drift fixture: this seed with no input loses all three tugs on its own.
+    // The idle-drift fixture. This seed with no input loses all three tugs on its own.
     await startGame(page, false, `?seed=${idleDrift.seed}`)
     await expect(page.locator('body')).toHaveAttribute('data-screen', 'over', { timeout: 60_000 })
     const run = await page.evaluate(() => window.kessler.lastRun())

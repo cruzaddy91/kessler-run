@@ -1,4 +1,4 @@
-// Golden replays: the cross-implementation contract (ADR 0001). Every file in fixtures/replays is
+// Golden replays are the cross-implementation contract (ADR 0001). Every file in fixtures/replays is
 // replayed from its seed and inputs, and every checkpoint hash, the final hash, and the final score
 // must match exactly. The Python port in Phase 2 runs the same files.
 

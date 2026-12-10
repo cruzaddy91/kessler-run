@@ -1,6 +1,6 @@
 // Game state, tuning constants, and the initial state.
 //
-// Intent: the state is plain data made only of integers (and arrays of integer records), so it can be
+// Intent. The state is plain data made only of integers (and arrays of integer records), so it can be
 // cloned, posted to the main thread, hashed, and ported to Python field by field. Every tuning value
 // below is a raw Q16.16 or tick count written as an integer literal, never computed from a float, so
 // the Python port copies the same numbers.
@@ -9,7 +9,7 @@ import { fx, HALF_FIELD } from './fixed.ts'
 
 export const TICK_HZ = 60
 
-// --- Input bits: one small integer per tick -------------------------------------------------------
+// --- Input bits, one small integer per tick -------------------------------------------------------
 export const INPUT = {
   LEFT: 1,
   RIGHT: 2,
@@ -42,10 +42,10 @@ export const FIRE_COOLDOWN = 9
 export const BULLET_HIT_PAD = fx(2)
 
 // --- Debris ---------------------------------------------------------------------------------------
-/** Size classes: 2 large, 1 medium, 0 small. */
+/** Size classes are 2 large, 1 medium, and 0 small. */
 export const DEBRIS_RADIUS = [fx(12), fx(24), fx(44)] as const
 export const DEBRIS_SCORE = [100, 50, 25] as const
-/** Speed multiplier per size class, in 1/256 steps: smaller pieces fly faster. */
+/** Speed multiplier per size class, in 1/256 steps. Smaller pieces fly faster. */
 export const DEBRIS_SPEED_MUL = [544, 400, 256] as const
 export const MAX_DEBRIS = 64
 export const WAVE_BASE_COUNT = 3 // wave n spawns 3 + n large pieces

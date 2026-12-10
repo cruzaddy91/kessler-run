@@ -1,4 +1,4 @@
-// Cosmetic effects driven by simulation events: sparks, ship fragments, screen shake, and banners.
+// Cosmetic effects driven by simulation events, such as sparks, ship fragments, screen shake, and banners.
 // Everything here is render-only, uses floats and Math.random freely, and never feeds back into the
 // simulation.
 

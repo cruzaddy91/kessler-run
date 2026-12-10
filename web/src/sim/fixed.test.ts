@@ -12,7 +12,7 @@ describe('Q16.16 fixed point', () => {
     expect(fxMul(fx(3), fx(4))).toBe(fx(12))
     expect(fxMul(ONE >> 1, ONE >> 1)).toBe(ONE >> 2)
     expect(fxMul(-ONE, ONE >> 1)).toBe(-(ONE >> 1))
-    // 1 raw unit times 0.5 is 0.5 raw units: floor gives 0 for positive, -1 for negative.
+    // 1 raw unit times 0.5 is 0.5 raw units, which floors to 0 when positive and -1 when negative.
     expect(fxMul(1, ONE >> 1)).toBe(0)
     expect(fxMul(-1, ONE >> 1)).toBe(-1)
   })

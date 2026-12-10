@@ -1,11 +1,11 @@
 // Q16.16 fixed-point helpers for the deterministic simulation (ADR 0001).
 //
-// Intent: every number in the game state is an integer that fits in 32 bits. A Q16.16 value stores
+// Intent. Every number in the game state is an integer that fits in 32 bits. A Q16.16 value stores
 // a real number times 65536, so 1.5 units is 98304. Integer add and subtract are exact on every
 // engine and in Python, so the only care needed is multiplication (the product of two Q16.16 values
 // has 32 fraction bits and can exceed 32 bits) and shifts of negative numbers (which floor).
 //
-// Rules the Python port must mirror exactly:
+// The Python port must mirror these rules exactly.
 //   - fxMul floors (a * b) / 65536, the same as Python's (a * b) >> 16.
 //   - truncShift rounds toward zero, so damping is symmetric for positive and negative values.
 //   - wrap masks with (2^26 - 1); for negative numbers this equals a true modulo in both languages.
@@ -34,7 +34,7 @@ export function truncShift(v: number, shift: number): number {
   return v < 0 ? -(-v >> shift) | 0 : v >> shift
 }
 
-/** Drag: remove 1 / 2^shift of the value, symmetric around zero so motion settles to exactly 0. */
+/** Drag removes 1 / 2^shift of the value, symmetric around zero so motion settles to exactly 0. */
 export function damp(v: number, shift: number): number {
   return v - truncShift(v, shift)
 }

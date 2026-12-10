@@ -1,7 +1,7 @@
-// Synthesized sound with the Web Audio API. No audio files: every sound is built from oscillators and
+// Synthesized sound with the Web Audio API. No audio files. Every sound is built from oscillators and
 // a noise buffer at play time.
 //
-// Intent: browsers block audio until the user interacts, so the AudioContext is created on the first
+// Intent. Browsers block audio until the user interacts, so the AudioContext is created on the first
 // gesture (unlock), never at load. Mute is a gain of zero on the master bus, remembered across visits.
 // Pausing the game suspends the context so nothing hangs mid-note.
 
@@ -68,7 +68,7 @@ export class Sound {
     return { ctx: this.ctx, out: this.master }
   }
 
-  /** A pitched blip: oscillator with a frequency sweep and a fast decay. */
+  /** A pitched blip, an oscillator with a frequency sweep and a fast decay. */
   private tone(type: OscillatorType, from: number, to: number, dur: number, vol: number, delay = 0): void {
     const a = this.live()
     if (!a) return
@@ -110,7 +110,7 @@ export class Sound {
     this.tone('triangle', 1250, 420, 0.09, 0.16)
   }
 
-  /** Debris breaking: bigger pieces sound lower and longer. size is 2 large, 1 medium, 0 small. */
+  /** Debris breaking. Bigger pieces sound lower and longer. size is 2 large, 1 medium, 0 small. */
   hit(size: number): void {
     const freq = [2400, 1300, 650][size] ?? 1300
     this.burst(freq, 1.4, 0.18 + size * 0.14, 0.5)
@@ -144,7 +144,7 @@ export class Sound {
     this.tone('triangle', 311, 155, 0.9, 0.1, 0.25)
   }
 
-  /** Engine rumble while thrusting: a looping noise source whose gain follows the thrust state. */
+  /** Engine rumble while thrusting, from a looping noise source whose gain follows the thrust state. */
   setEngine(on: boolean): void {
     const a = this.live()
     if (!a || !this.noise) return

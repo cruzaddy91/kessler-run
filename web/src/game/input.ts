@@ -1,6 +1,6 @@
 // Keyboard and touch input, reduced to the simulation's input bits.
 //
-// Intent: the simulation sees one small bitmask per tick. Keys and touch pads each keep a set of what
+// Intent. The simulation sees one small bitmask per tick. Keys and touch pads each keep a set of what
 // is held, and any change sends the combined mask to the worker. Presses also send a one-tick pulse,
 // so a tap shorter than a tick (16.7 ms) still turns, fires, or raises the shield once.
 
@@ -24,7 +24,7 @@ export type InputHandlers = {
   /** Called whenever the held mask changes. */
   bits(held: number): void
   pulse(bits: number): void
-  /** Enter, or Space outside of play: start or restart. */
+  /** Enter, or Space outside of play, starts or restarts. */
   confirm(): void
   pause(): void
   mute(): void

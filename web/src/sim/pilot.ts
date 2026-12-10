@@ -1,9 +1,9 @@
 // A simple scripted pilot that turns a state into input bits.
 //
-// Intent: the golden replays need long, eventful runs (splits, deaths, wave clears) that a script can
+// Intent. The golden replays need long, eventful runs (splits, deaths, wave clears) that a script can
 // regenerate on any machine, and the title screen needs a demo. This pilot aims at the nearest piece
 // of debris and fires when it is lined up. It uses integer math only, so `npm run fixtures` writes the
-// same files everywhere. It is an input source, not part of the rules: replays store its output bits,
+// same files everywhere. It is an input source, not part of the rules, since replays store its output bits,
 // never the pilot itself.
 
 import { wrapDelta } from './fixed.ts'
@@ -47,7 +47,7 @@ export function createPilot(seed: number, skill = 6): Pilot {
     }
     let bits = 0
     if (best < 0) {
-      // Nothing to shoot: drift and turn slowly while the next wave arrives.
+      // Nothing to shoot, so drift and turn slowly while the next wave arrives.
       return roll(4) === 0 ? INPUT.RIGHT : 0
     }
     const hx = cos(ship.angle) >> 8 // heading in Q8, small enough for exact products
