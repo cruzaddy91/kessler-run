@@ -89,8 +89,8 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 # Only jobs running in this repository's "production" environment can assume the role. A job that
-# declares an environment gets an OIDC subject of repo:<owner>/<repo>:environment:<name> (not the
-# branch ref), and the environment itself only accepts deployments from main.
+# declares an environment gets a subject of <prefix>:environment:<name> (not the branch ref), and the
+# environment itself only accepts deployments from main. The prefix is GitHub's immutable form.
 data "aws_iam_policy_document" "deploy_trust" {
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -106,7 +106,7 @@ data "aws_iam_policy_document" "deploy_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:environment:production"]
+      values   = ["${var.oidc_subject_prefix}:environment:production"]
     }
   }
 }

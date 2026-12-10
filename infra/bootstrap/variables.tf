@@ -4,10 +4,15 @@ variable "region" {
   default     = "us-east-1"
 }
 
-variable "github_repo" {
-  description = "owner/name of the GitHub repository allowed to assume the deploy role."
+variable "oidc_subject_prefix" {
+  description = <<-EOT
+    OIDC subject prefix GitHub issues for this repository. New repositories use immutable subjects
+    (owner and repository with their numeric ids), so a deleted and recreated repository with the
+    same name cannot assume the role. Read it with:
+    gh api repos/<owner>/<repo>/actions/oidc/customization/sub --jq .sub_claim_prefix
+  EOT
   type        = string
-  default     = "cruzaddy91/kessler-run"
+  default     = "repo:cruzaddy91@165935673/kessler-run@1491791522"
 }
 
 variable "monthly_budget_usd" {
