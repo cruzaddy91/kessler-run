@@ -51,7 +51,32 @@ function begin(seed: number, mode: 'play' | 'demo'): void {
   schedule()
 }
 
-self.onmessage = (e: MessageEvent<ToWorker>) => {
+// A dedicated worker only receives messages from the page that created it, so there is no origin to
+// check (CodeQL js/missing-origin-check does not apply). The shape is still validated, because the
+// simulation must never run on malformed input.
+const U32 = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 0xffffffff
+
+function isToWorker(d: unknown): d is ToWorker {
+  if (typeof d !== 'object' || d === null) return false
+  const m = d as Record<string, unknown>
+  switch (m.type) {
+    case 'play':
+    case 'demo':
+      return U32(m.seed)
+    case 'input':
+      return U32(m.held)
+    case 'pulse':
+      return U32(m.bits)
+    case 'pause':
+    case 'resume':
+      return true
+    default:
+      return false
+  }
+}
+
+self.onmessage = (e: MessageEvent<unknown>) => {
+  if (!isToWorker(e.data)) return
   const msg = e.data
   switch (msg.type) {
     case 'play':
