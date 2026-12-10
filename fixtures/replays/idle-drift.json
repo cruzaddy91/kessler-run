@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "name": "idle-drift",
+  "description": "No input at all. Debris drifts into the parked ship until the game ends.",
+  "seed": 19,
+  "ticks": 1414,
+  "hashEvery": 60,
+  "initialHash": "3ae31fc7",
+  "final": {
+    "score": 75,
+    "wave": 1,
+    "lives": 0,
+    "gameOver": true,
+    "hash": "f23d70e6"
+  },
+  "checkpoints": [
+    { "tick": 60, "hash": "57d647ca" },
+    { "tick": 120, "hash": "f9b23937" },
+    { "tick": 180, "hash": "e93ce58d" },
+    { "tick": 240, "hash": "5b4756b2" },
+    { "tick": 300, "hash": "3f233ba4" },
+    { "tick": 360, "hash": "7151d691" },
+    { "tick": 420, "hash": "f0dc9760" },
+    { "tick": 480, "hash": "ad19cd82" },
+    { "tick": 540, "hash": "feda92a2" },
+    { "tick": 600, "hash": "633dcfd1" },
+    { "tick": 660, "hash": "d61d85e5" },
+    { "tick": 720, "hash": "f99af5ed" },
+    { "tick": 780, "hash": "1653fd62" },
+    { "tick": 840, "hash": "11aa1a3a" },
+    { "tick": 900, "hash": "9b7a86ee" },
+    { "tick": 960, "hash": "c3336855" },
+    { "tick": 1020, "hash": "30b12e2c" },
+    { "tick": 1080, "hash": "d2171fd0" },
+    { "tick": 1140, "hash": "4e43e0a6" },
+    { "tick": 1200, "hash": "a20b879b" },
+    { "tick": 1260, "hash": "0317bb39" },
+    { "tick": 1320, "hash": "d7912ed7" },
+    { "tick": 1380, "hash": "125a1ccb" }
+  ],
+  "inputs": [
+    [0, 1414]
+  ]
+}

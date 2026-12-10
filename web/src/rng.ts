@@ -12,16 +12,30 @@ export type Rng = {
   nextInt(bound: number): number
 }
 
+/** The Weyl increment added to the state before each output. */
+const WEYL = 0x6d2b79f5
+
+/**
+ * One pure mulberry32 step. Takes the current unsigned 32-bit state and returns the next state and
+ * the output drawn from it. The simulation keeps the state as a plain field so it can be cloned and
+ * hashed; createRng below wraps the same step in a closure for code that does not need that.
+ */
+export function mulberry32(state: number): { state: number; value: number } {
+  // Advance the state by a fixed odd constant (Weyl sequence), then scramble it.
+  const next = (state + WEYL) >>> 0
+  let t = next
+  t = Math.imul(t ^ (t >>> 15), t | 1)
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+  return { state: next, value: (t ^ (t >>> 14)) >>> 0 }
+}
+
 export function createRng(seed: number): Rng {
   let state = seed >>> 0
 
   function nextU32(): number {
-    // Advance the state by a fixed odd constant (Weyl sequence), then scramble it.
-    state = (state + 0x6d2b79f5) >>> 0
-    let t = state
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return (t ^ (t >>> 14)) >>> 0
+    const r = mulberry32(state)
+    state = r.state
+    return r.value
   }
 
   function nextInt(bound: number): number {
