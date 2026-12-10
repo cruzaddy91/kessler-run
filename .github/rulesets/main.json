@@ -19,8 +19,10 @@
       "strict_required_status_checks_policy": true,
       "required_status_checks": [
         {"context": "web"},
+        {"context": "python"},
         {"context": "infra"},
         {"context": "analyze (javascript-typescript)"},
+        {"context": "analyze (python)"},
         {"context": "analyze (actions)"}
       ]
     }}

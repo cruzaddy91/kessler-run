@@ -8,8 +8,14 @@ updates:
     cooldown: {default-days: 14}
     groups:
       web: {patterns: ['*']}
+  - package-ecosystem: uv
+    directories: [/sim-py, /api]
+    schedule: {interval: weekly, day: monday}
+    cooldown: {default-days: 14}
+    groups:
+      python: {patterns: ['*']}
   - package-ecosystem: terraform
-    directories: [/infra/bootstrap, /infra/site]
+    directories: [/infra/bootstrap, /infra/api, /infra/site]
     schedule: {interval: weekly, day: monday}
     cooldown: {default-days: 14}
     groups:
