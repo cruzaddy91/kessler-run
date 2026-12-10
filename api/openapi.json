@@ -1,0 +1,686 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Kessler Run API",
+    "description": "Verified leaderboard and ghost races for Kessler Run.\n\nThe server never trusts a client score. `POST /v1/sessions` hands out a server-chosen seed. At game\nover the client submits only its run-length encoded input log and its claims, and the server replays\nthe run in a Python port of the simulation. The score is stored only when the replay reproduces it.\n\nEvery error has the same body, `{\"error\": {\"code\", \"message\", \"requestId\"}}`.\n",
+    "version": "0.2.0"
+  },
+  "paths": {
+    "/v1/sessions": {
+      "post": {
+        "summary": "Start a session with a server-chosen seed",
+        "operationId": "create_session_v1_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SessionCreate"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request Entity Too Large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/runs": {
+      "post": {
+        "summary": "Submit a finished run for verification",
+        "description": "Replays the run from the session's seed. Returns 201 for a new run and 200 when the same session and inputs were already accepted (idempotent retry).",
+        "operationId": "submit_run_v1_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunSubmit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Already accepted; the stored result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request Entity Too Large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/leaderboard": {
+      "get": {
+        "summary": "Top verified scores",
+        "operationId": "leaderboard_v1_leaderboard_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaderboardOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/v1/runs/{run_id}/ghost": {
+      "get": {
+        "summary": "Seed and inputs of a stored run, to replay it as a ghost",
+        "operationId": "ghost_v1_runs__run_id__ghost_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16}$",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GhostOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorDetail": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Stable machine-readable code, for example session_expired."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "requestId": {
+            "type": "string",
+            "title": "Requestid"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "requestId"
+        ],
+        "title": "ErrorDetail"
+      },
+      "ErrorOut": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorOut"
+      },
+      "GhostOut": {
+        "properties": {
+          "runId": {
+            "type": "string",
+            "title": "Runid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "wave": {
+            "type": "integer",
+            "title": "Wave"
+          },
+          "ticks": {
+            "type": "integer",
+            "title": "Ticks"
+          },
+          "inputs": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Inputs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runId",
+          "name",
+          "seed",
+          "score",
+          "wave",
+          "ticks",
+          "inputs"
+        ],
+        "title": "GhostOut"
+      },
+      "GhostSummary": {
+        "properties": {
+          "runId": {
+            "type": "string",
+            "title": "Runid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "wave": {
+            "type": "integer",
+            "title": "Wave"
+          },
+          "ticks": {
+            "type": "integer",
+            "title": "Ticks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runId",
+          "name",
+          "score",
+          "wave",
+          "ticks"
+        ],
+        "title": "GhostSummary"
+      },
+      "LeaderboardEntry": {
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "title": "Rank"
+          },
+          "runId": {
+            "type": "string",
+            "title": "Runid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "wave": {
+            "type": "integer",
+            "title": "Wave"
+          },
+          "ticks": {
+            "type": "integer",
+            "title": "Ticks"
+          },
+          "createdAt": {
+            "type": "string",
+            "title": "Createdat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rank",
+          "runId",
+          "name",
+          "score",
+          "wave",
+          "ticks",
+          "createdAt"
+        ],
+        "title": "LeaderboardEntry"
+      },
+      "LeaderboardOut": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/LeaderboardEntry"
+            },
+            "type": "array",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entries"
+        ],
+        "title": "LeaderboardOut"
+      },
+      "RaceResult": {
+        "properties": {
+          "runId": {
+            "type": "string",
+            "title": "Runid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "beat": {
+            "type": "boolean",
+            "title": "Beat",
+            "description": "True when this run scored more than the ghost."
+          }
+        },
+        "type": "object",
+        "required": [
+          "runId",
+          "name",
+          "score",
+          "beat"
+        ],
+        "title": "RaceResult"
+      },
+      "RunOut": {
+        "properties": {
+          "runId": {
+            "type": "string",
+            "title": "Runid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "wave": {
+            "type": "integer",
+            "title": "Wave"
+          },
+          "ticks": {
+            "type": "integer",
+            "title": "Ticks"
+          },
+          "ranked": {
+            "type": "boolean",
+            "title": "Ranked",
+            "description": "Ghost races replay a known seed, so they are verified but not ranked."
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank",
+            "description": "Position on the leaderboard when in the top 100, else null."
+          },
+          "createdAt": {
+            "type": "string",
+            "title": "Createdat"
+          },
+          "race": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RaceResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "runId",
+          "name",
+          "score",
+          "wave",
+          "ticks",
+          "ranked",
+          "rank",
+          "createdAt"
+        ],
+        "title": "RunOut"
+      },
+      "RunSubmit": {
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{24}$",
+            "title": "Sessionid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Display name. Letters, digits, space, and . _ ! ? -"
+          },
+          "ticks": {
+            "type": "integer",
+            "maximum": 72000.0,
+            "minimum": 1.0,
+            "title": "Ticks",
+            "description": "Claimed number of ticks played."
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Score",
+            "description": "Claimed score. Accepted only if the replay reproduces it."
+          },
+          "finalHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}$",
+            "title": "Finalhash",
+            "description": "Claimed final state hash."
+          },
+          "inputs": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "maximum": 31.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "integer",
+                  "maximum": 72000.0,
+                  "minimum": 1.0
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 72000,
+            "minItems": 1,
+            "title": "Inputs",
+            "description": "Run-length encoded input, [bits, count] pairs, in the golden fixture format."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sessionId",
+          "name",
+          "ticks",
+          "score",
+          "finalHash",
+          "inputs"
+        ],
+        "title": "RunSubmit"
+      },
+      "SessionCreate": {
+        "properties": {
+          "raceRunId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{16}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Racerunid",
+            "description": "Race this run's ghost. The session gets the ghost's seed, and the result is not ranked."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SessionCreate"
+      },
+      "SessionOut": {
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "title": "Sessionid"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed",
+            "description": "Unsigned 32-bit seed chosen by the server."
+          },
+          "expiresAt": {
+            "type": "string",
+            "title": "Expiresat",
+            "description": "ISO 8601 UTC time the session expires."
+          },
+          "maxTicks": {
+            "type": "integer",
+            "title": "Maxticks",
+            "description": "Longest run the server will verify."
+          },
+          "race": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GhostSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "sessionId",
+          "seed",
+          "expiresAt",
+          "maxTicks"
+        ],
+        "title": "SessionOut"
+      }
+    }
+  }
+}

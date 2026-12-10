@@ -1,0 +1,55 @@
+[project]
+name = "kessler-api"
+version = "0.2.0"
+description = "Kessler Run API. Issues seeds, verifies submitted runs by replaying them, serves the leaderboard and ghosts."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "boto3==1.44.12",
+  "fastapi==0.165.0",
+  "kessler-sim",
+  "mangum==0.22.0",
+  "pydantic==2.14.4",
+]
+
+[dependency-groups]
+dev = [
+  "httpx==0.28.1",
+  "moto[dynamodb]==5.2.6",
+  "pytest==9.2.0",
+  "ruff==0.17.6",
+  "uvicorn==0.54.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.8,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv]
+# Every resolved version must be at least 14 days old (repo supply chain rule, see SECURITY.md).
+exclude-newer = "2026-11-26T00:00:00Z"
+
+[tool.uv.sources]
+kessler-sim = { path = "../sim-py", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+filterwarnings = [
+  # Starlette 1.x suggests httpx2 for its test client; httpx 0.28 still works and is the known quantity.
+  "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+  # Mangum 0.22 calls asyncio.get_event_loop() outside a running loop.
+  "ignore:There is no current event loop:DeprecationWarning:mangum",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "S", "N"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S311"]
