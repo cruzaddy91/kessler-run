@@ -368,6 +368,8 @@ const debug = {
     wave: latest?.wave ?? 0,
     ship: latest ? { ...latest.ship } : null,
     debris: latest?.debris.length ?? 0,
+    bullets: latest?.bullets.length ?? 0,
+    muted: sound.muted,
   }),
   lastRun: () => lastRun,
 }

@@ -115,8 +115,13 @@ export class Input {
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault()
       if (!this.h.active()) return
-      // Capture keeps the release on this pad even if the finger slides off it.
-      el.setPointerCapture?.(e.pointerId)
+      // Capture keeps the release on this pad even if the finger slides off it. It throws if the
+      // pointer is already gone (a very fast tap), which is harmless here.
+      try {
+        el.setPointerCapture(e.pointerId)
+      } catch {
+        // Nothing to capture; pointerup still clears the pad.
+      }
       this.pointers.set(e.pointerId, bit)
       el.classList.add('is-down')
       this.h.pulse(bit)
