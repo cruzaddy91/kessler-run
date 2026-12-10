@@ -19,8 +19,12 @@ export type Spark = {
 
 export type Banner = { text: string; sub: string; life: number; maxLife: number }
 
+/** A floating score label that rises from where a piece was salvaged. */
+export type Popup = { x: number; y: number; text: string; life: number; maxLife: number }
+
 export class Effects {
   sparks: Spark[] = []
+  popups: Popup[] = []
   shake = 0
   banner: Banner | null = null
   reducedMotion = false
@@ -47,6 +51,11 @@ export class Effects {
     if (this.sparks.length > 600) this.sparks.splice(0, this.sparks.length - 600)
   }
 
+  popup(x: number, y: number, text: string): void {
+    this.popups.push({ x, y, text, life: 0.9, maxLife: 0.9 })
+    if (this.popups.length > 24) this.popups.shift()
+  }
+
   kick(amount: number): void {
     if (!this.reducedMotion) this.shake = Math.min(18, this.shake + amount)
   }
@@ -66,6 +75,11 @@ export class Effects {
       s.life -= dt
     }
     this.sparks = this.sparks.filter((s) => s.life > 0)
+    for (const p of this.popups) {
+      p.y -= (this.reducedMotion ? 10 : 28) * dt
+      p.life -= dt
+    }
+    this.popups = this.popups.filter((p) => p.life > 0)
     this.shake = Math.max(0, this.shake - 40 * dt)
     if (this.banner) {
       this.banner.life -= dt
@@ -75,6 +89,7 @@ export class Effects {
 
   clear(): void {
     this.sparks = []
+    this.popups = []
     this.shake = 0
     this.banner = null
   }

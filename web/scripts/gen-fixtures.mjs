@@ -69,7 +69,7 @@ const runs = [
     name: 'pilot-steady',
     description: 'Skilled scripted pilot for one minute, with aiming, splits, and a wave clear.',
     seed: 1,
-    inputs: record(1, createPilot(101, 6), (s) => s.tick >= 3600),
+    inputs: record(1, createPilot(113, 6), (s) => s.tick >= 3600),
   },
   {
     name: 'pilot-reckless-game-over',

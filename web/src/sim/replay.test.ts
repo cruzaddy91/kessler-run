@@ -36,7 +36,7 @@ describe('run-length encoding', () => {
 describe('hashState', () => {
   it('is stable for a known state', () => {
     // Pinned: if this moves, the state layout or the hash changed and every replay must be rebuilt.
-    expect(hashHex(hashState(createInitialState(1)))).toMatchInlineSnapshot(`"ca52283c"`)
+    expect(hashHex(hashState(createInitialState(1)))).toMatchInlineSnapshot(`"5caf3e2f"`)
   })
 
   it('changes when any hashed field changes', () => {

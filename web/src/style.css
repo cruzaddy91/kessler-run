@@ -111,8 +111,8 @@ kbd {
 }
 
 .hud-lives svg {
-  width: 14px;
-  height: 14px;
+  width: clamp(14px, 1.6vw, 18px);
+  height: clamp(14px, 1.6vw, 18px);
   color: var(--accent);
 }
 

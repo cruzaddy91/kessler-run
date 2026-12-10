@@ -13,7 +13,7 @@ generator uses integer math only, so it writes identical files on every machine.
 | File | What it exercises |
 | :-- | :-- |
 | `pilot-steady.json` | Skilled scripted pilot for one minute, with aiming, splits, and a wave clear |
-| `pilot-reckless-game-over.json` | Careless pilot through several waves to game over, then 60 ticks of drift |
+| `pilot-reckless-game-over.json` | Careless pilot past a wave clear to game over, then 60 ticks of drift |
 | `input-mash.json` | Random held key combinations, shield, opposite turns pressed together |
 | `idle-drift.json` | No input. Debris drifts into the parked ship until the game ends |
 | `turn-and-burn.json` | Constant thrust, right turn, and fire, crossing the wrap seams at speed |

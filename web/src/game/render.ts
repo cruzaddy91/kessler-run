@@ -368,6 +368,16 @@ export class Renderer {
       ctx.stroke()
     }
     ctx.globalAlpha = 1
+    // Score popups: at least 11 CSS pixels tall so they stay legible on a phone.
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = `600 ${Math.max(20, 11 * px)}px ${FONT}`
+    ctx.fillStyle = COLORS.amber
+    for (const p of fx.popups) {
+      ctx.globalAlpha = Math.min(1, (p.life / p.maxLife) * 1.6)
+      ctx.fillText(p.text, p.x, p.y)
+    }
+    ctx.globalAlpha = 1
   }
 
   /** Centered announcement, sized in field units so it scales with the field. */

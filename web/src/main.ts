@@ -1,5 +1,6 @@
 import './style.css'
 import {
+  DEBRIS_SCORE,
   EVENT,
   type SimEvent,
   SHIELD_RECHARGE_TICKS,
@@ -168,6 +169,7 @@ function onEvents(events: SimEvent[], audible: boolean): void {
       case EVENT.DEBRIS_HIT:
         effects.burst(x, y, [7, 11, 16][e.size] ?? 8, [140, 110, 80][e.size] ?? 100, false, [2, 3, 5][e.size] ?? 3)
         if (e.size === 2) effects.kick(4)
+        if (audible) effects.popup(x, y, `+${DEBRIS_SCORE[e.size] ?? 0}`)
         if (audible) sound.hit(e.size)
         break
       case EVENT.SHIP_DESTROYED:
