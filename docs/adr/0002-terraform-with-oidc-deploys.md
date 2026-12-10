@@ -15,9 +15,10 @@ that do not depend on one person's machine or long-lived keys.
   applied once by hand. `infra/site` and later stacks keep state in S3 with native lock files.
 - Provider versions are pinned and locked (`.terraform.lock.hcl` is committed); Dependabot proposes
   upgrades after a 14-day cooldown.
-- CI deploys through GitHub OIDC. The role trusts only `repo:cruzaddy91/kessler-run:ref:refs/heads/main`
-  and holds only what the current phase needs. Later phases widen it in the same change that needs it.
-- The deploy job reads targets from repository variables, so it never needs Terraform state.
+- CI deploys through GitHub OIDC. The role trusts only `repo:cruzaddy91/kessler-run:environment:production`,
+  and that environment accepts deployments only from `main`. The role holds only what the current phase needs. Later phases widen it in the same change that needs it.
+- The deploy job reads targets from repository secrets and variables, so it never needs Terraform
+  state. Values that contain the account id are secrets, because public Actions logs mask only secrets.
 
 ## Consequences
 

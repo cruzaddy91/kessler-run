@@ -58,7 +58,7 @@ jobs:
   deploy:
     name: deploy
     needs: [web, infra]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE_ARN != ''
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment:
@@ -77,11 +77,11 @@ jobs:
           path: web/dist/
       - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: us-east-1
       - name: Publish and invalidate
         env:
-          SITE_BUCKET: ${{ vars.SITE_BUCKET }}
+          SITE_BUCKET: ${{ secrets.SITE_BUCKET }} # secret: the name holds the account id, and logs are public
           SITE_DISTRIBUTION_ID: ${{ vars.SITE_DISTRIBUTION_ID }}
         run: scripts/deploy-site.sh --skip-build
       - name: Smoke test the live site

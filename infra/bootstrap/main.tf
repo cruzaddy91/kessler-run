@@ -88,7 +88,9 @@ resource "aws_iam_openid_connect_provider" "github" {
   client_id_list = ["sts.amazonaws.com"]
 }
 
-# Only workflows running on this repository's main branch can assume the role.
+# Only jobs running in this repository's "production" environment can assume the role. A job that
+# declares an environment gets an OIDC subject of repo:<owner>/<repo>:environment:<name> (not the
+# branch ref), and the environment itself only accepts deployments from main.
 data "aws_iam_policy_document" "deploy_trust" {
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -104,7 +106,7 @@ data "aws_iam_policy_document" "deploy_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:ref:refs/heads/main"]
+      values   = ["repo:${var.github_repo}:environment:production"]
     }
   }
 }

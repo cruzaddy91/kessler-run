@@ -70,8 +70,9 @@ terraform -chdir=infra/site apply
 make deploy && make smoke
 ```
 
-After that, every merge to `main` deploys through CI. Set these repository variables once:
-`AWS_DEPLOY_ROLE_ARN`, `SITE_BUCKET`, `SITE_DISTRIBUTION_ID`, `SITE_URL` (from the two stacks' outputs).
+After that, every merge to `main` deploys through CI. Set once from the two stacks' outputs: secrets
+`AWS_DEPLOY_ROLE_ARN` and `SITE_BUCKET` (both contain the account id, and public logs mask only
+secrets), and variables `SITE_DISTRIBUTION_ID`, `SITE_URL`, and `DEPLOY_ENABLED=true`.
 
 ---
 
