@@ -31,9 +31,31 @@ All notable changes to this project are recorded here. The format follows
   golden replay test; and Playwright end-to-end tests in Chromium and WebKit at phone and desktop
   sizes, run in CI.
 - `make e2e`, `make e2e-browsers`, and `make fixtures`.
+- Phase 2, a verified leaderboard and ghost races (ADR 0004 and ADR 0005).
+- `sim-py/` (`kessler_sim`), a Python port of the simulation that reproduces every golden replay bit
+  for bit, cross-checked against the TypeScript simulation through a Node oracle with Hypothesis,
+  plus a replay benchmark that sets the 72,000-tick (20 minute) run cap.
+- `api/` (`kessler_api`), a FastAPI service for AWS Lambda. `POST /v1/sessions`, `POST /v1/runs`,
+  `GET /v1/leaderboard`, and `GET /v1/runs/{id}/ghost`. Every run is replayed on the server and
+  accepted only if it reproduces the claimed score and final hash. Repository pattern with memory and
+  DynamoDB implementations, one JSON error body, JSON logs, request size limits, and a checked-in
+  OpenAPI document.
+- Terraform `infra/api` stack. DynamoDB single table with a sparse leaderboard index, point-in-time
+  recovery, TTL, and encryption; arm64 Lambda; throttled HTTP API; 14-day log retention.
+- Game over name prompt, a leaderboard screen, and ghost races that draw another player's run as a
+  translucent tug on the same field. The game stays fully playable with the API down.
+- CI `python` job (ruff, both test suites, the Lambda zip), Python in CodeQL, and the deploy job
+  updates the API code and smoke tests `/v1`.
+- `make lint-py`, `test-sim`, `test-api`, `openapi`, `bench`, `api-dev`, `lambda-zip`, and
+  `smoke-api`.
 
 ### Changed
 
 - `vite preview` sends the production Content Security Policy (CSP), so end-to-end tests run under
   the live site's rules.
 - Development dependencies add fast-check 4.11.0 and @playwright/test 1.58.2.
+- `make verify` also runs ruff, the Python sim and API tests, and validates `infra/api`.
+- CloudFront sends `/v1/*` to the API uncached; the deploy role may update the API function code.
+- Python dependencies (all at least 14 days old when pinned, held there by uv `exclude-newer`).
+  Runtime fastapi 0.165.0, pydantic 2.14.4, mangum 0.22.0, boto3 1.44.12. Development pytest
+  9.2.0, hypothesis 6.170.17, ruff 0.17.6, moto 5.2.6, httpx 0.28.1, uvicorn 0.54.0.

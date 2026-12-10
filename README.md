@@ -30,7 +30,7 @@
 | **What** | A browser space shooter. One ship, a wrap-around field, and orbital debris that breaks into more debris every time it is hit. |
 | **Why** | To take one small game through the whole lifecycle a production team runs: design, build, test, deploy, operate, and maintain. |
 | **Owner** | Addy Cruz |
-| **Status** | Phase 1, the playable game, ships to <https://d6ubgcr4yvwsu.cloudfront.net> on merge to `main` |
+| **Status** | Phase 2, the verified leaderboard and ghost races, ships to <https://d6ubgcr4yvwsu.cloudfront.net> on merge to `main` |
 
 The name comes from Kessler syndrome, where one collision in orbit creates debris that causes more
 collisions. That is the core loop of the game.
@@ -67,7 +67,13 @@ wave, which brings more pieces moving faster.
 | After a respawn | 2.5 s of invulnerability |
 | Waves | Wave *n* starts with 3 + *n* large pieces (up to 11), each wave faster up to a cap |
 
-Add `?seed=<number>` to the address for a repeatable field. Sound is synthesized with the Web Audio
+At game over, enter a name to submit the run. The server replays it before it reaches the
+[leaderboard](#architecture), so every listed score was really played. Pick **Race** on any
+leaderboard row to fly the same field against that player's ghost, drawn as a translucent tug. Ghost
+races are verified but not ranked. When the leaderboard is unreachable, the game plays on and keeps
+your best score on the device.
+
+Add `?seed=<number>` to the address for a repeatable field (custom seeds are never ranked). Sound is synthesized with the Web Audio
 API and starts only after the first key press or tap. The game respects `prefers-reduced-motion`.
 
 ---
@@ -77,12 +83,20 @@ API and starts only after the first key press or tap. The game respects `prefers
 | Command | What it does |
 | :-- | :-- |
 | `make dev` | Vite dev server at <http://localhost:5173> |
-| `make verify` | Lint, type check, unit, property, and golden replay tests, build, Terraform format and validate. The gate before every commit. |
-| `make e2e` | End-to-end (E2E) tests with Playwright on the production build, in Chromium and WebKit at phone and desktop sizes. CI runs it too. |
+| `make verify` | Lint, type check, unit, property, and golden replay tests in TypeScript and Python, API tests, build, Terraform format and validate. The gate before every commit. |
+| `make api-dev` | Local API at <http://127.0.0.1:8787> with an in-memory store. `make dev` proxies `/v1` to it. |
+| `make e2e` | End-to-end (E2E) tests with Playwright on the production build, in Chromium and WebKit at phone and desktop sizes, against a local API it starts itself. CI runs it too. |
 | `make e2e-browsers` | Download the two Playwright browsers, once per machine |
 | `make fixtures` | Regenerate the golden replays in [`fixtures/replays`](fixtures/replays). Only when the rules change on purpose. |
+| `make bench` | Replay benchmark behind the 72,000-tick run cap ([ADR 0004](docs/adr/0004-server-side-replay-verification.md)) |
+| `make openapi` | Regenerate [`api/openapi.json`](api/openapi.json) from the FastAPI app |
+| `make lambda-zip` | Build the arm64 Lambda zip at `build/lambda/kessler-run-api.zip` |
 | `make deploy` | Build, publish to S3, invalidate CloudFront |
 | `make smoke` | Check the live site, its security headers, and asset caching |
+| `make smoke-api` | Check the live API through CloudFront, read only |
+
+The Python packages use [uv](https://docs.astral.sh/uv/) and Python 3.12.11, each with its own
+locked environment (`sim-py/uv.lock`, `api/uv.lock`). `make verify` creates both.
 
 First-time AWS setup, run once by hand:
 
@@ -92,18 +106,25 @@ cp infra/bootstrap/terraform.example.tfvars infra/bootstrap/terraform.tfvars   #
 terraform -chdir=infra/bootstrap init
 terraform -chdir=infra/bootstrap apply
 
-# 2. Site: private bucket and CloudFront, state stored in the bootstrap bucket
-terraform -chdir=infra/site init \
-  -backend-config="bucket=$(terraform -chdir=infra/bootstrap output -raw state_bucket)"
-terraform -chdir=infra/site apply
+# 2. API: DynamoDB, Lambda from the local zip, HTTP API, state in the bootstrap bucket
+STATE_BUCKET="$(terraform -chdir=infra/bootstrap output -raw state_bucket)"
+make lambda-zip
+terraform -chdir=infra/api init -backend-config="bucket=$STATE_BUCKET"
+terraform -chdir=infra/api apply
 
-# 3. First publish and check
-make deploy && make smoke
+# 3. Site: private bucket and CloudFront, with /v1/* routed to the API from step 2
+terraform -chdir=infra/site init -backend-config="bucket=$STATE_BUCKET"
+terraform -chdir=infra/site apply -var "state_bucket=$STATE_BUCKET"
+
+# 4. First publish and check
+make deploy && make smoke && make smoke-api
 ```
 
 After that, every merge to `main` deploys through CI. Set once from the two stacks' outputs: secrets
 `AWS_DEPLOY_ROLE_ARN` and `SITE_BUCKET` (both contain the account id, and public logs mask only
-secrets), and variables `SITE_DISTRIBUTION_ID`, `SITE_URL`, and `DEPLOY_ENABLED=true`.
+secrets), and variables `SITE_DISTRIBUTION_ID`, `SITE_URL`, and `DEPLOY_ENABLED=true`. For the API,
+set variables `API_FUNCTION_NAME` (the `function_name` output of `infra/api`) and
+`API_DEPLOY_ENABLED=true`; CI then ships the Lambda code after the site and smoke tests `/v1`.
 
 ---
 
@@ -112,9 +133,9 @@ secrets), and variables `SITE_DISTRIBUTION_ID`, `SITE_URL`, and `DEPLOY_ENABLED=
 | Phase | Status | Adds | Practices shown |
 | :-- | :-- | :-- | :-- |
 | 0 | Live | Scaffold, CI, infrastructure, deploy pipeline | Terraform, OIDC, CDN hardening, SHA-pinned CI, SAST |
-| 1 | Done | Playable single-player game | Fixed-point simulation, fixed-timestep loop in a Web Worker, property tests, golden replays, cross-browser E2E |
-| 2 | Next | Verified leaderboard and ghost races | FastAPI on Lambda, server-side replay verification, DynamoDB, OpenAPI, cross-language contract tests |
-| 3 | Planned | Gameplay analytics | Event schema versioning, Firehose to a Parquet lake, Glue, Athena, dbt with data tests |
+| 1 | Live | Playable single-player game | Fixed-point simulation, fixed-timestep loop in a Web Worker, property tests, golden replays, cross-browser E2E |
+| 2 | Done | Verified leaderboard and ghost races | FastAPI on Lambda, server-side replay verification, DynamoDB, OpenAPI, cross-language contract tests |
+| 3 | Next | Gameplay analytics | Event schema versioning, Firehose to a Parquet lake, Glue, Athena, dbt with data tests |
 | 4 | Planned | AI pilot | Gymnasium environment, PPO, MLflow, ONNX in the browser, anomaly detection on submitted runs |
 | 5 | Planned | Operations | SLOs, alarms, tracing, runbooks, load tests, a staged incident and postmortem |
 | 6 | Planned | Live head-to-head | Authoritative WebSocket server on Fargate, client prediction, interpolation |
@@ -127,9 +148,34 @@ secrets), and variables `SITE_DISTRIBUTION_ID`, `SITE_URL`, and `DEPLOY_ENABLED=
 flowchart LR
   P[Player browser] -->|HTTPS| CF[CloudFront<br/>security headers]
   CF -->|Origin Access Control| S3[(Private S3 bucket)]
+  CF -->|/v1/*, uncached| GW[API Gateway<br/>HTTP API, throttled]
+  GW --> L[Lambda, arm64<br/>FastAPI plus kessler_sim]
+  L -->|replay every run| L
+  L --> DB[(DynamoDB<br/>sessions, runs, leaderboard index)]
   GH[GitHub Actions] -->|OIDC, no stored keys| IAM[Deploy role<br/>main branch only]
   IAM -->|sync and invalidate| S3
   IAM --> CF
+  IAM -->|update function code| L
+```
+
+A score reaches the leaderboard only after the server replays it ([ADR 0004](docs/adr/0004-server-side-replay-verification.md)).
+The browser and the API share the same origin, so the Content Security Policy stays at
+`connect-src 'self'`.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as API (Lambda)
+  participant D as DynamoDB
+  B->>A: POST /v1/sessions
+  A->>D: put session (server-chosen seed, expires in 6 h)
+  A-->>B: sessionId, seed
+  Note over B: play the seed, record inputs (RLE)
+  B->>A: POST /v1/runs (inputs, ticks, score, final hash, name)
+  A->>A: replay in kessler_sim, must end in game over on the last tick
+  A->>D: transaction, mark session used and put run
+  A-->>B: verified, rank
+  B->>A: GET /v1/leaderboard, GET /v1/runs/{id}/ghost
 ```
 
 In the browser, the simulation runs in a Web Worker on a fixed 60 Hz timestep, and the main thread
@@ -147,7 +193,10 @@ flowchart LR
   F[(fixtures/replays<br/>golden runs)] -->|replay must match every hash| S
 ```
 
-Later phases add the API, the data lake, and the model. The full target is in the
+In a ghost race the worker steps a second simulation from the ghost's recorded inputs on the same
+seed, one tick for every live tick, and the renderer draws it beside the player.
+
+Later phases add the data lake and the model. The full target is in the
 [roadmap](#roadmap).
 
 ---
@@ -158,6 +207,8 @@ Later phases add the API, the data lake, and the model. The full target is in th
 | :-- | :-- |
 | [docs/adr](docs/adr) | Architecture decision records |
 | [fixtures/replays](fixtures/replays) | Golden replays and their schema, the contract for every port of the simulation |
+| [sim-py](sim-py) | The Python port of the simulation, its contract tests, and the replay benchmark |
+| [api](api) and [api/openapi.json](api/openapi.json) | The leaderboard API and its OpenAPI document |
 | [SECURITY.md](SECURITY.md) | Controls and how to report a vulnerability |
 | [CHANGELOG.md](CHANGELOG.md) | Notable changes |
 | [docs/process](docs/process) | Sprint log, error log, debrief |

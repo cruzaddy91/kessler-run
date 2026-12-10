@@ -50,6 +50,33 @@ Work completed, in order:
 | Tuning | Wave speed raised after play-testing, salvage value popups; fixtures regenerated and confirmed byte-identical on a second run |
 | Docs | ADR 0003, README (Play, Workflow, Roadmap status, runtime diagram), CHANGELOG, fixtures schema |
 
+## Phase 2, verified leaderboard and ghost races, 2026-12-10
+
+- **Started.** Phase 1 merged; Phase 2 brief from the parent agent (server-side replay verification).
+- **Type.** Additive. Branch `feat/phase-2-leaderboard`, local commits only. New AWS resources in a
+  new `infra/api` stack, tagged `Project=kessler-run`; `infra/site` gains a `/v1/*` behavior and
+  `infra/bootstrap` gains two Lambda permissions. Nothing applied from this branch.
+- **Rollback.** Delete the branch. After deploy, remove the `/v1/*` behavior (site apply), then
+  `terraform destroy` on `infra/api` after turning off the table's deletion protection. The game keeps
+  working with the API gone; that is tested.
+- **Goal.** `make verify` green across TypeScript, Python, and all three Terraform stacks, with the
+  golden contract in both languages; `make e2e` green in Chromium and WebKit at phone and desktop
+  sizes, including a run submitted to a local API and the game with the API down.
+- **Status.** Done on the branch 2026-12-10. Not pushed; the parent agent reviews, applies, and ships.
+
+Work completed, in order:
+
+| Step | Result |
+| --- | --- |
+| Python sim port | `sim-py/` (`kessler_sim`), every golden fixture bit for bit on the first run; numeric, property, and Node oracle cross-check tests (21) |
+| Benchmark and cap | Synthetic worst case 17,042 ticks/s after a collision-loop optimization (was 14,219); cap 72,000 ticks, about 4.2 s worst case locally |
+| API | FastAPI with Mangum, repository pattern (memory and DynamoDB), sessions, runs, leaderboard, ghosts; one error body; JSON logs; 640 KiB body limit; 147 tests on memory and moto (E10) |
+| Infra | `infra/api` (DynamoDB, Lambda arm64, HTTP API, logs, role), `/v1/*` on CloudFront, deploy role may update the function code; reproducible Lambda zip (E11) |
+| Web client | Name prompt at game over, leaderboard screen, ghost races with a translucent ghost tug from a second sim in the worker; never throws when the API is down |
+| End-to-end tests | Playwright starts a local API; submit, list, race, bad name, API refused, API failing; 48 passing, 4 skipped by design (E12, E13) |
+| CI | `python` job, uv in the web job, API code deploy and smoke, CodeQL for Python, ruleset and Dependabot updates |
+| Docs | ADR 0004 and 0005, README, SECURITY, CHANGELOG, this entry |
+
 ## Open
 
 - Create the GitHub repo, first push, apply the ruleset, set the four repository variables

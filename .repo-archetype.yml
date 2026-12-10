@@ -1,10 +1,14 @@
 # Repo archetype declaration. Read by automation/repo-audit/.
 # Declared, not detected: the repo says what it is, the audit never guesses.
-# Composite: each subtree is validated against its own archetype. Python components (sim-py, api,
-# data, ml) are added here in the phase that creates them.
+# Composite: each subtree is validated against its own archetype. Later Python components (data, ml)
+# are added here in the phase that creates them.
 archetype: composite
 ecosystem: none
 components:
   - path: web
     archetype: js-app
+  - path: sim-py
+    archetype: python-service
+  - path: api
+    archetype: python-service
 exceptions: []
