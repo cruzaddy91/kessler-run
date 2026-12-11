@@ -24,7 +24,14 @@ def test_committed_openapi_matches_the_app() -> None:
 
 def test_openapi_lists_the_v1_routes() -> None:
     paths = create_app(settings=Settings()).openapi()["paths"]
-    assert set(paths) == {"/v1/sessions", "/v1/runs", "/v1/leaderboard", "/v1/runs/{run_id}/ghost"}
+    assert set(paths) == {
+        "/v1/sessions",
+        "/v1/runs",
+        "/v1/leaderboard",
+        "/v1/runs/{run_id}/ghost",
+        "/v1/stats",
+        "/v1/events",
+    }
 
 
 def test_access_log_is_one_json_object(caplog: pytest.LogCaptureFixture) -> None:

@@ -16,10 +16,11 @@ from datetime import UTC, datetime
 
 from kessler_sim import hash_hex, replay
 
-from . import codec
+from . import codec, stats
 from .config import Settings
 from .errors import ApiError
 from .models import (
+    EventBatch,
     GhostOut,
     GhostSummary,
     LeaderboardEntry,
@@ -28,6 +29,7 @@ from .models import (
     RunOut,
     RunSubmit,
     SessionOut,
+    StatsOut,
 )
 from .repository import Repository, Run, Session, SessionConflictError
 
@@ -229,3 +231,25 @@ class Service:
             ticks=run.ticks,
             inputs=[(b, c) for b, c in run.inputs],
         )
+
+    # --- Statistics and client events --------------------------------------------------------------
+
+    def stats(self) -> StatsOut:
+        top = self.repo.top_runs(1)
+        body = stats.summarize(self.repo.get_counters(), self.clock(), top[0].score if top else 0)
+        return StatsOut.model_validate(body)
+
+    def record_events(self, batch: EventBatch) -> None:
+        """Write each event as one JSON log line. CloudWatch Logs is the sink until the Phase 3 lake."""
+        for e in batch.events:
+            log.info(
+                "client event",
+                extra={
+                    "event": "client_event",
+                    "schemaVersion": batch.schema_version,
+                    "eventName": e.name,
+                    "screen": e.screen,
+                    "mode": e.mode,
+                    "code": e.code,
+                },
+            )

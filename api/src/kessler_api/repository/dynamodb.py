@@ -3,6 +3,7 @@
 Items
 
     Session  pk=SESSION#<id>  sk=META  seed, createdAt, expiresAt, ttl, raceRunId?, runId?
+    Stats    pk=STATS#global   sk=META  numeric counters, one attribute each (stats.py)
     Run      pk=RUN#<id>      sk=META  seed, playerName, score, wave, ticks, finalHash, inputsDigest,
                                        inputs (packed binary), createdMs, ranked, raceRunId?,
                                        gsi1pk=LEADERBOARD and gsi1sk (ranked runs only)
@@ -20,11 +21,12 @@ import boto3
 from boto3.dynamodb.types import Binary, TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 
-from .. import codec
+from .. import codec, stats
 from ..config import IDEMPOTENCY_GRACE_SECONDS
 from .base import Run, Session, SessionConflictError
 
 LEADERBOARD = "LEADERBOARD"
+STATS_PK = "STATS#global"
 GSI = "gsi1"
 _MAX_MS = 9_999_999_999_999
 
@@ -128,12 +130,45 @@ class DynamoRepository:
                             "ConditionExpression": "attribute_not_exists(pk)",
                         }
                     },
+                    self._counter_update(run),
                 ]
             )
         except ClientError as e:
             if e.response.get("Error", {}).get("Code") == "TransactionCanceledException":
                 raise SessionConflictError(run.session_id) from e
             raise
+
+    def _counter_update(self, run: Run) -> dict[str, Any]:
+        """Add this run's statistics deltas to the one STATS item, in the same transaction."""
+        deltas = stats.deltas(
+            ranked=run.ranked,
+            ticks=run.ticks,
+            score=run.score,
+            wave=run.wave,
+            created_ms=run.created_ms,
+            pairs=run.inputs,
+        )
+        names = {f"#c{i}": k for i, k in enumerate(deltas)}
+        values = {f":c{i}": v for i, v in enumerate(deltas.values())}
+        expr = "ADD " + ", ".join(f"#c{i} :c{i}" for i in range(len(deltas)))
+        return {
+            "Update": {
+                "TableName": self.table,
+                "Key": _to_item({"pk": STATS_PK, "sk": "META"}),
+                "UpdateExpression": expr,
+                "ExpressionAttributeNames": names,
+                "ExpressionAttributeValues": _to_item(values),
+            }
+        }
+
+    def get_counters(self) -> dict[str, int]:
+        res = self.client.get_item(
+            TableName=self.table, Key=_to_item({"pk": STATS_PK, "sk": "META"}), ConsistentRead=False
+        )
+        if "Item" not in res:
+            return {}
+        d = _from_item(res["Item"])
+        return {k: int(v) for k, v in d.items() if k not in ("pk", "sk")}
 
     def get_run(self, run_id: str) -> Run | None:
         res = self.client.get_item(

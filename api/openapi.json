@@ -251,10 +251,151 @@
           }
         }
       }
+    },
+    "/v1/stats": {
+      "get": {
+        "summary": "Gameplay statistics over every verified run",
+        "operationId": "stats_v1_stats_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events": {
+      "post": {
+        "summary": "Record client events (schema version 1)",
+        "description": "Fire and forget. Names and values are allowlisted; the body is logged, never stored.",
+        "operationId": "events_v1_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventBatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "413": {
+            "description": "Request Entity Too Large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ClientEvent": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^(screen_view|run_start|submit_failed)$",
+            "title": "Name"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(title|board|stats|over)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screen"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(solo|race)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z_]{1,32}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ClientEvent",
+        "description": "One client event. Every field is allowlisted, so the log can never carry free text."
+      },
+      "DayBucket": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "title": "Date",
+            "description": "UTC calendar day, YYYY-MM-DD."
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "runs"
+        ],
+        "title": "DayBucket"
+      },
       "ErrorDetail": {
         "properties": {
           "code": {
@@ -305,6 +446,33 @@
           "error"
         ],
         "title": "ErrorOut"
+      },
+      "EventBatch": {
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 1.0,
+            "title": "Schemaversion",
+            "description": "Event schema version. Only 1 exists."
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ClientEvent"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Events"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "events"
+        ],
+        "title": "EventBatch"
       },
       "GhostOut": {
         "properties": {
@@ -394,6 +562,30 @@
           "ticks"
         ],
         "title": "GhostSummary"
+      },
+      "InputShare": {
+        "properties": {
+          "thrust": {
+            "type": "number",
+            "title": "Thrust",
+            "description": "Share of all verified ticks with thrust held, 0 to 1."
+          },
+          "fire": {
+            "type": "number",
+            "title": "Fire"
+          },
+          "turn": {
+            "type": "number",
+            "title": "Turn"
+          }
+        },
+        "type": "object",
+        "required": [
+          "thrust",
+          "fire",
+          "turn"
+        ],
+        "title": "InputShare"
       },
       "LeaderboardEntry": {
         "properties": {
@@ -680,6 +872,94 @@
           "maxTicks"
         ],
         "title": "SessionOut"
+      },
+      "StatsOut": {
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "title": "Schemaversion"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "rankedRuns": {
+            "type": "integer",
+            "title": "Rankedruns"
+          },
+          "raceRuns": {
+            "type": "integer",
+            "title": "Raceruns"
+          },
+          "totalTicks": {
+            "type": "integer",
+            "title": "Totalticks"
+          },
+          "averageScore": {
+            "type": "integer",
+            "title": "Averagescore"
+          },
+          "averageTicks": {
+            "type": "integer",
+            "title": "Averageticks"
+          },
+          "bestScore": {
+            "type": "integer",
+            "title": "Bestscore"
+          },
+          "inputShare": {
+            "$ref": "#/components/schemas/InputShare"
+          },
+          "waves": {
+            "items": {
+              "$ref": "#/components/schemas/WaveBucket"
+            },
+            "type": "array",
+            "title": "Waves"
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/DayBucket"
+            },
+            "type": "array",
+            "title": "Daily",
+            "description": "The last 14 UTC days, oldest first, zero-filled."
+          }
+        },
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "runs",
+          "rankedRuns",
+          "raceRuns",
+          "totalTicks",
+          "averageScore",
+          "averageTicks",
+          "bestScore",
+          "inputShare",
+          "waves",
+          "daily"
+        ],
+        "title": "StatsOut"
+      },
+      "WaveBucket": {
+        "properties": {
+          "wave": {
+            "type": "integer",
+            "title": "Wave"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs",
+            "description": "Verified runs that ended on this wave. The last bucket, 50, means 50 or more."
+          }
+        },
+        "type": "object",
+        "required": [
+          "wave",
+          "runs"
+        ],
+        "title": "WaveBucket"
       }
     }
   }
