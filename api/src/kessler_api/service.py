@@ -36,6 +36,9 @@ from .repository import Repository, Run, Session, SessionConflictError
 log = logging.getLogger("kessler_api.service")
 
 RANK_WINDOW = 100
+# The only accepted event schema. EventBatch validates the client's value to exactly this, so the log
+# carries the constant rather than echoing client input.
+EVENT_SCHEMA_VERSION = 1
 
 
 def iso(epoch_seconds: float) -> str:
@@ -246,7 +249,7 @@ class Service:
                 "client event",
                 extra={
                     "event": "client_event",
-                    "schemaVersion": batch.schema_version,
+                    "schemaVersion": EVENT_SCHEMA_VERSION,
                     "eventName": _log_safe(e.name),
                     "screen": _log_safe(e.screen),
                     "mode": _log_safe(e.mode),
