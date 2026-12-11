@@ -137,6 +137,15 @@ data "aws_iam_policy_document" "lambda" {
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
     resources = ["${aws_cloudwatch_log_group.lambda.arn}:*"]
   }
+  # Only when a lake stream is configured. One action on one stream, nothing else on Firehose.
+  dynamic "statement" {
+    for_each = var.lake_stream_arn == "" ? [] : [var.lake_stream_arn]
+    content {
+      sid       = "Lake"
+      actions   = ["firehose:PutRecord"]
+      resources = [statement.value]
+    }
+  }
   statement {
     sid       = "Table"
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"]
@@ -166,10 +175,14 @@ resource "aws_lambda_function" "api" {
   reserved_concurrent_executions = var.reserved_concurrency
 
   environment {
-    variables = {
-      KESSLER_REPOSITORY = "dynamodb"
-      KESSLER_TABLE      = aws_dynamodb_table.main.name
-    }
+    variables = merge(
+      {
+        KESSLER_REPOSITORY = "dynamodb"
+        KESSLER_TABLE      = aws_dynamodb_table.main.name
+      },
+      # The stream name is the last path segment of its ARN.
+      var.lake_stream_arn == "" ? {} : { KESSLER_LAKE_STREAM = element(split("/", var.lake_stream_arn), 1) },
+    )
   }
 
   logging_config {

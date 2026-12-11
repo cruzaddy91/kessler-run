@@ -1,7 +1,7 @@
 # Portable Makefile. Bash (not zsh) so it runs on Linux CI and macOS alike.
 SHELL := /bin/bash
 
-STACKS := infra/bootstrap infra/api infra/site
+STACKS := infra/bootstrap infra/lake infra/api infra/site
 PY_PACKAGES := sim-py api
 
 .PHONY: help web-install dev lint-web typecheck test-web build e2e e2e-browsers fixtures \
