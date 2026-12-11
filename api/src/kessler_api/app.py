@@ -126,7 +126,7 @@ def create_app(
         responses=_errors(422),
     )
     def stats(response: Response) -> StatsOut:
-        # Counters move with every run, so a short cache absorbs a refresh storm without going stale.
+        # Browsers reuse it for 30 s. CloudFront does not cache /v1/*, so the counters never go stale for long.
         response.headers["Cache-Control"] = "public, max-age=30"
         return svc.stats()
 

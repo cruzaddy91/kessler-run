@@ -57,6 +57,7 @@
           <p class="lede">Every collision up here makes more debris. Fly the salvage tug and clear the field before it buries the orbit.</p>
           <button class="cta" id="btn-start" type="button">Launch</button>
           <button class="link-btn" id="btn-board-title" type="button">Leaderboard</button>
+          <button class="link-btn" id="btn-stats-title" type="button">Stats</button>
           <dl class="keys">
             <div><dt>Turn</dt><dd><kbd>A</kbd> <kbd>D</kbd> or arrows</dd></div>
             <div><dt>Thrust</dt><dd><kbd>W</kbd> or up</dd></div>
@@ -107,6 +108,22 @@
           <p class="board-status" id="board-status" role="status" aria-live="polite"></p>
           <ol class="board-list" id="board-list"></ol>
           <button class="cta" id="btn-board-back" type="button">Back</button>
+        </div>
+      </section>
+
+      <section class="overlay" id="stats" aria-labelledby="stats-heading" hidden>
+        <div class="card card-stats">
+          <p class="kicker">Every verified run</p>
+          <h2 id="stats-heading">Stats</h2>
+          <p class="board-status" id="stats-status" role="status" aria-live="polite"></p>
+          <div id="stats-body" hidden>
+            <dl class="stat-grid" id="stat-grid"></dl>
+            <h3 class="stat-title">Where runs end</h3>
+            <svg class="chart" id="chart-waves" role="img" aria-label="Runs by final wave" viewBox="0 0 300 80"></svg>
+            <h3 class="stat-title">Runs per day, last 14 days</h3>
+            <svg class="chart" id="chart-daily" role="img" aria-label="Verified runs per day" viewBox="0 0 300 80"></svg>
+          </div>
+          <button class="cta" id="btn-stats-back" type="button">Back</button>
         </div>
       </section>
 

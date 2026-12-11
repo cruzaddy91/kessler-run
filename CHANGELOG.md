@@ -48,6 +48,10 @@ All notable changes to this project are recorded here. The format follows
   updates the API code and smoke tests `/v1`.
 - `make lint-py`, `test-sim`, `test-api`, `openapi`, `bench`, `api-dev`, `lambda-zip`, and
   `smoke-api`.
+- Phase 3a, telemetry and a stats page. `GET /v1/stats` serves totals, a wave histogram, a 14 day
+  series, and the input mix, all counted from verified runs inside the run transaction.
+  `POST /v1/events` takes versioned, allowlisted client events and logs them as JSON. A Stats screen
+  with two SVG bar charts. ADR 0006.
 
 ### Changed
 

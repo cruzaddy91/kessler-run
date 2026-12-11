@@ -12,7 +12,16 @@ import {
 import { Sound } from './game/audio.ts'
 import { Effects } from './game/effects.ts'
 import { Input } from './game/input.ts'
-import { api, cleanName, type Ghost, type LeaderboardEntry, NAME_MAX, type RunResult, type Session } from './game/api.ts'
+import {
+  api,
+  cleanName,
+  type Ghost,
+  type LeaderboardEntry,
+  NAME_MAX,
+  type RunResult,
+  type Session,
+  type Stats,
+} from './game/api.ts'
 import type { FromWorker, GhostView, RunRecord, ToWorker } from './game/protocol.ts'
 import { computeLayout, Renderer } from './game/render.ts'
 import { TICK_MS } from './game/runner.ts'
@@ -23,7 +32,7 @@ import { TICK_MS } from './game/runner.ts'
 // The leaderboard is optional by design (ADR 0004). Every API call can fail, and the game never waits
 // on one for longer than a short timeout. When the API is unreachable the run is simply unranked.
 
-type Screen = 'title' | 'playing' | 'paused' | 'over' | 'board'
+type Screen = 'title' | 'playing' | 'paused' | 'over' | 'board' | 'stats'
 
 /** What the current game counts for. Ranked games use a server seed; races replay a ghost's seed. */
 type Game =
@@ -66,6 +75,12 @@ const ui = {
   board: $('board'),
   boardStatus: $('board-status'),
   boardList: $('board-list'),
+  stats: $('stats'),
+  statsStatus: $('stats-status'),
+  statsBody: $('stats-body'),
+  statGrid: $('stat-grid'),
+  chartWaves: document.getElementById('chart-waves') as unknown as SVGSVGElement,
+  chartDaily: document.getElementById('chart-daily') as unknown as SVGSVGElement,
 }
 
 const renderer = new Renderer(canvas)
@@ -133,6 +148,8 @@ function setScreen(next: Screen): void {
   ui.paused.hidden = next !== 'paused'
   ui.over.hidden = next !== 'over'
   ui.board.hidden = next !== 'board'
+  ui.stats.hidden = next !== 'stats'
+  if (next === 'title' || next === 'over' || next === 'board' || next === 'stats') api.track({ name: 'screen_view', screen: next })
   ui.pause.setAttribute('aria-label', next === 'paused' ? 'Resume' : 'Pause')
 }
 
@@ -205,6 +222,7 @@ async function start(race?: { session: Session; ghost: Ghost }): Promise<void> {
     input.releaseAll()
     send(game.kind === 'race' ? { type: 'play', seed, ghost: game.ghost.inputs } : { type: 'play', seed })
     document.body.classList.toggle('race', game.kind === 'race')
+    api.track({ name: 'run_start', mode: game.kind === 'race' ? 'race' : 'solo' })
     setScreen('playing')
     // A button that started the game keeps focus otherwise, and Space would click it again.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
@@ -219,6 +237,7 @@ function togglePause(): void {
   if (screen === 'playing') pause()
   else if (screen === 'paused') resume()
   else if (screen === 'board') closeBoard()
+  else if (screen === 'stats') closeStats()
 }
 
 function pause(): void {
@@ -444,6 +463,7 @@ async function submitRun(): Promise<void> {
   // A new game may have started while the request was in flight.
   if (run !== lastRun) return
   if (!r.ok) {
+    api.track({ name: 'submit_failed', code: /^[a-z_]{1,32}$/.test(r.code) ? r.code : 'http_error' })
     setStatus(ui.submitStatus, r.message, 'error')
     return
   }
@@ -460,7 +480,7 @@ async function submitRun(): Promise<void> {
 
 /** The title demo keeps playing behind the leaderboard when it was opened from the title screen. */
 function demoVisible(): boolean {
-  return screen === 'title' || (screen === 'board' && boardFrom === 'title')
+  return screen === 'title' || ((screen === 'board' || screen === 'stats') && boardFrom === 'title')
 }
 
 function closeBoard(): void {
@@ -511,6 +531,101 @@ function boardRow(e: LeaderboardEntry): HTMLLIElement {
     race,
   )
   return li
+}
+
+// --- Stats ---------------------------------------------------------------------------------------
+
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
+/** Bars as SVG attributes only. The strict CSP blocks inline style, so no style="" anywhere. */
+function drawBars(svg: SVGSVGElement, points: { label: string; value: number }[], every: number): void {
+  const W = 300
+  const H = 80
+  const base = H - 12
+  const top = 8
+  const max = Math.max(1, ...points.map((p) => p.value))
+  const slot = W / Math.max(1, points.length)
+  const kids: SVGElement[] = []
+  points.forEach((p, i) => {
+    const h = p.value === 0 ? 1 : Math.max(2, ((base - top) * p.value) / max)
+    const rect = document.createElementNS(SVG_NS, 'rect')
+    rect.setAttribute('class', p.value === 0 ? 'bar is-zero' : 'bar')
+    rect.setAttribute('x', String(i * slot + slot * 0.15))
+    rect.setAttribute('width', String(slot * 0.7))
+    rect.setAttribute('y', String(base - h))
+    rect.setAttribute('height', String(h))
+    const title = document.createElementNS(SVG_NS, 'title')
+    title.textContent = `${p.label}: ${p.value}`
+    rect.append(title)
+    kids.push(rect)
+    if (i % every === 0) {
+      const t = document.createElementNS(SVG_NS, 'text')
+      t.setAttribute('x', String(i * slot + slot / 2))
+      t.setAttribute('y', String(H - 2))
+      t.setAttribute('text-anchor', 'middle')
+      t.textContent = p.label
+      kids.push(t)
+    }
+  })
+  svg.replaceChildren(...kids)
+}
+
+function renderStats(s: Stats): void {
+  const fmt = (n: number): string => n.toLocaleString('en-US')
+  const pct = (n: number): string => `${Math.round(n * 100)}%`
+  const cells: [string, string][] = [
+    ['Verified runs', fmt(s.runs)],
+    ['Best score', fmt(s.bestScore)],
+    ['Average score', fmt(s.averageScore)],
+    ['Average length', `${Math.round(s.averageTicks / 60)} s`],
+    ['Ghost races', fmt(s.raceRuns)],
+    ['Thrust, fire, turn', `${pct(s.inputShare.thrust)}, ${pct(s.inputShare.fire)}, ${pct(s.inputShare.turn)}`],
+  ]
+  ui.statGrid.replaceChildren(
+    ...cells.map(([label, value]) => {
+      const div = document.createElement('div')
+      const dt = document.createElement('dt')
+      dt.textContent = label
+      const dd = document.createElement('dd')
+      dd.textContent = value
+      div.append(dt, dd)
+      return div
+    }),
+  )
+  // Every wave from 1 to the highest reached, so a gap shows as a short bar rather than a skipped label.
+  const byWave = new Map(s.waves.map((w) => [w.wave, w.runs]))
+  const top = Math.max(1, ...s.waves.map((w) => w.wave))
+  const waves = Array.from({ length: top }, (_, i) => ({ label: String(i + 1), value: byWave.get(i + 1) ?? 0 }))
+  drawBars(ui.chartWaves, waves, Math.max(1, Math.ceil(top / 10)))
+  drawBars(
+    ui.chartDaily,
+    s.daily.map((d) => ({ label: d.date.slice(5), value: d.runs })),
+    3,
+  )
+}
+
+async function openStats(): Promise<void> {
+  boardFrom = screen === 'over' ? 'over' : 'title'
+  setScreen('stats')
+  ui.statsBody.hidden = true
+  setStatus(ui.statsStatus, 'Loading statistics...')
+  const r = await api.stats()
+  if (screen !== 'stats') return
+  if (!r.ok) {
+    setStatus(ui.statsStatus, r.message, 'error')
+    return
+  }
+  if (r.value.runs === 0) {
+    setStatus(ui.statsStatus, 'No verified runs yet. Play one and submit it.')
+    return
+  }
+  setStatus(ui.statsStatus, '')
+  renderStats(r.value)
+  ui.statsBody.hidden = false
+}
+
+function closeStats(): void {
+  setScreen(boardFrom)
 }
 
 async function raceGhost(e: LeaderboardEntry): Promise<void> {
@@ -617,6 +732,8 @@ $('btn-resume').addEventListener('click', resume)
 $('btn-board-title').addEventListener('click', () => void openBoard())
 $('btn-board-over').addEventListener('click', () => void openBoard())
 $('btn-board-back').addEventListener('click', closeBoard)
+$('btn-stats-title').addEventListener('click', () => void openStats())
+$('btn-stats-back').addEventListener('click', closeStats)
 ui.submitForm.addEventListener('submit', (e) => {
   // Handled in script; the strict CSP (form-action 'none') would block a real form submission anyway.
   e.preventDefault()
