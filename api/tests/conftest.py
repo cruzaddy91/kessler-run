@@ -15,6 +15,7 @@ from kessler_sim.replay import decode_rle
 
 from kessler_api.app import create_app
 from kessler_api.config import Settings
+from kessler_api.lake import ListSink
 from kessler_api.repository import MemoryRepository, Repository
 from kessler_api.service import Service
 
@@ -147,8 +148,13 @@ def settings() -> Settings:
 
 
 @pytest.fixture
-def client(repo: Repository, clock: Clock, seeds: Seeds, settings: Settings) -> TestClient:
-    svc = Service(repo, settings, clock=clock, seed_source=seeds)
+def sink() -> ListSink:
+    return ListSink()
+
+
+@pytest.fixture
+def client(repo: Repository, clock: Clock, seeds: Seeds, settings: Settings, sink: ListSink) -> TestClient:
+    svc = Service(repo, settings, clock=clock, seed_source=seeds, sink=sink)
     return TestClient(create_app(settings=settings, service=svc))
 
 
