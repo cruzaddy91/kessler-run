@@ -111,3 +111,12 @@ def test_events_reject_unknown_names_fields_versions_and_size(client: TestClient
         r = client.post("/v1/events", json=body)
         assert r.status_code == 422, body
         assert r.json()["error"]["code"] == "invalid_request"
+
+
+def test_log_safe_strips_everything_but_word_characters() -> None:
+    from kessler_api.service import _log_safe
+
+    assert _log_safe(None) is None
+    assert _log_safe("screen_view") == "screen_view"
+    assert _log_safe("a\r\nINFO forged line") == "aINFOforgedline"
+    assert _log_safe("x" * 99) == "x" * 32

@@ -247,9 +247,17 @@ class Service:
                 extra={
                     "event": "client_event",
                     "schemaVersion": batch.schema_version,
-                    "eventName": e.name,
-                    "screen": e.screen,
-                    "mode": e.mode,
-                    "code": e.code,
+                    "eventName": _log_safe(e.name),
+                    "screen": _log_safe(e.screen),
+                    "mode": _log_safe(e.mode),
+                    "code": _log_safe(e.code),
                 },
             )
+
+
+def _log_safe(value: str | None) -> str | None:
+    """Defense in depth for log lines. Models already allowlist these fields; this keeps a future
+    loosening of a pattern from ever letting a line break or a stray character into the log."""
+    if value is None:
+        return None
+    return "".join(ch for ch in value if ch.isascii() and (ch.isalnum() or ch == "_"))[:32]
