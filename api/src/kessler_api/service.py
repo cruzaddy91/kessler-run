@@ -260,4 +260,6 @@ def _log_safe(value: str | None) -> str | None:
     loosening of a pattern from ever letting a line break or a stray character into the log."""
     if value is None:
         return None
-    return "".join(ch for ch in value if ch.isascii() and (ch.isalnum() or ch == "_"))[:32]
+    # The explicit replace calls are the form CodeQL recognizes as a log-injection sanitizer.
+    stripped = value.replace("\r", "").replace("\n", "")
+    return "".join(ch for ch in stripped if ch.isascii() and (ch.isalnum() or ch == "_"))[:32]
