@@ -26,6 +26,10 @@
           <span class="hud-label">Tugs</span>
           <span class="hud-lives" id="lives" aria-label="3 tugs left"></span>
         </div>
+        <div class="hud-cell hud-ghost" id="hud-ghost">
+          <span class="hud-label">Ghost</span>
+          <span class="hud-value" id="ghost-score">0</span>
+        </div>
         <div class="hud-cell hud-shield">
           <span class="hud-label">Shield</span>
           <span class="meter" id="shield-meter"><span class="meter-fill" id="shield-fill"></span></span>
@@ -52,6 +56,7 @@
           <h1 id="title-heading">Kessler Run</h1>
           <p class="lede">Every collision up here makes more debris. Fly the salvage tug and clear the field before it buries the orbit.</p>
           <button class="cta" id="btn-start" type="button">Launch</button>
+          <button class="link-btn" id="btn-board-title" type="button">Leaderboard</button>
           <dl class="keys">
             <div><dt>Turn</dt><dd><kbd>A</kbd> <kbd>D</kbd> or arrows</dd></div>
             <div><dt>Thrust</dt><dd><kbd>W</kbd> or up</dd></div>
@@ -75,13 +80,33 @@
 
       <section class="overlay" id="over" aria-labelledby="over-heading" hidden>
         <div class="card card-small">
-          <p class="kicker">Game over</p>
+          <p class="kicker" id="over-kicker">Game over</p>
           <h2 id="over-heading">Tug lost</h2>
           <p class="final">Salvage <strong id="final-score">0</strong></p>
           <p class="meta">Wave <span id="final-wave">1</span>, best <span id="final-best">0</span></p>
           <p class="new-best" id="new-best" hidden>New best</p>
+          <p class="race-result" id="race-result" hidden></p>
+          <form class="submit" id="submit-form" novalidate hidden>
+            <label class="submit-label" for="player-name">Name for the leaderboard</label>
+            <div class="submit-row">
+              <input id="player-name" name="name" type="text" maxlength="16" autocomplete="nickname" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" />
+              <button class="submit-btn" id="btn-submit" type="submit">Submit</button>
+            </div>
+          </form>
+          <p class="submit-status" id="submit-status" role="status" aria-live="polite"></p>
           <button class="cta" id="btn-again" type="button">Play again</button>
+          <button class="link-btn" id="btn-board-over" type="button">Leaderboard</button>
           <p class="hint">Press <kbd>Enter</kbd> to play again</p>
+        </div>
+      </section>
+
+      <section class="overlay" id="board" aria-labelledby="board-heading" hidden>
+        <div class="card card-board">
+          <p class="kicker">Verified by replay</p>
+          <h2 id="board-heading">Leaderboard</h2>
+          <p class="board-status" id="board-status" role="status" aria-live="polite"></p>
+          <ol class="board-list" id="board-list"></ol>
+          <button class="cta" id="btn-board-back" type="button">Back</button>
         </div>
       </section>
 

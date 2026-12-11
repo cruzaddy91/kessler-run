@@ -7,8 +7,9 @@
 // wrap-around looks continuous.
 
 import { makeStars, FIELD_SIZE as STAR_SPACE } from '../stars.ts'
-import { FIELD_UNITS, PHASE, type State, toFloat } from '../sim/index.ts'
+import { FIELD_UNITS, PHASE, type Ship, type State, toFloat } from '../sim/index.ts'
 import type { Effects } from './effects.ts'
+import type { GhostView } from './protocol.ts'
 import { outline } from './shapes.ts'
 
 export const COLORS = {
@@ -21,6 +22,7 @@ export const COLORS = {
   planet: '#0b1838',
   limb: '#2c5597',
   spark: '#d7e0ee',
+  ghost: '#8fd3ff',
 } as const
 
 const TAU = Math.PI * 2
@@ -36,6 +38,8 @@ export type Layout = { w: number; h: number; dpr: number; x: number; y: number; 
 export type View = {
   state: State | null
   prevShipAngle: number
+  /** The ghost's tug in a ghost race, drawn translucent under the player's. */
+  ghost: GhostView | null
   /** Fraction of the current tick that has elapsed, in [0, 1]. */
   alpha: number
   /** Seconds since page load, for cosmetic animation only. */
@@ -108,6 +112,7 @@ export class Renderer {
     if (view.state) {
       this.drawDebris(view, px)
       this.drawBullets(view, px)
+      this.drawGhost(view, px)
       this.drawShip(view, px)
     }
     this.drawSparks(fx, px)
@@ -286,12 +291,25 @@ export class Renderer {
       }
       return
     }
+    let alpha = 1
+    if (ship.invuln > 0) alpha = view.reducedMotion ? 0.55 : Math.floor(view.time * 9) % 2 ? 0.3 : 1
+    this.drawTug(view, px, ship, view.prevShipAngle, alpha, COLORS.amber, true)
+  }
+
+  /** The ghost's tug: same outline, pale blue, translucent, no flame flicker or shield ring. */
+  private drawGhost(view: View, px: number): void {
+    const g = view.ghost
+    if (!g || g.phase === PHASE.GAME_OVER || !g.ship.alive) return
+    this.drawTug(view, px, g.ship, g.prevShipAngle, 0.42, COLORS.ghost, false)
+  }
+
+  /** Draw a tug at its interpolated position and angle. */
+  private drawTug(view: View, px: number, ship: Ship, prevAngle: number, alpha: number, color: string, live: boolean): void {
+    const { ctx } = this
     const rest = 1 - view.alpha
     const x = mod(toFloat(ship.x) - toFloat(ship.vx) * rest, FIELD_UNITS)
     const y = mod(toFloat(ship.y) - toFloat(ship.vy) * rest, FIELD_UNITS)
-    const a = toRad(view.prevShipAngle + angleStep(view.prevShipAngle, ship.angle) * view.alpha)
-    let alpha = 1
-    if (ship.invuln > 0) alpha = view.reducedMotion ? 0.55 : Math.floor(view.time * 9) % 2 ? 0.3 : 1
+    const a = toRad(prevAngle + angleStep(prevAngle, ship.angle) * view.alpha)
     // Drawn a little larger than its collision radius so the tug reads clearly on a phone; the
     // generous hitbox also feels fair. Purely visual.
     const scale = this.layout.size < 520 ? 1.45 : 1.2
@@ -302,7 +320,7 @@ export class Renderer {
       ctx.rotate(a)
       ctx.scale(scale, scale)
       ctx.globalAlpha *= alpha
-      ctx.strokeStyle = COLORS.amber
+      ctx.strokeStyle = color
       ctx.lineWidth = 1.6 * lpx
       ctx.lineJoin = 'round'
       ctx.beginPath()
@@ -331,22 +349,22 @@ export class Renderer {
       ctx.closePath()
       ctx.stroke()
       if (ship.thrusting) {
-        const flicker = view.reducedMotion ? 0.6 : Math.random()
+        const flicker = view.reducedMotion || !live ? 0.6 : Math.random()
         ctx.beginPath()
         ctx.moveTo(-11, -3)
         ctx.lineTo(-17 - flicker * 7, 0)
         ctx.lineTo(-11, 3)
-        ctx.strokeStyle = '#ffd59a'
+        ctx.strokeStyle = live ? '#ffd59a' : color
         ctx.stroke()
       }
-      if (ship.shield > 0) {
+      if (live && ship.shield > 0) {
         const fade = Math.min(1, ship.shield / 20)
         ctx.globalAlpha = alpha * (0.35 + 0.45 * fade)
         ctx.setLineDash([5 * lpx, 4 * lpx])
         ctx.lineDashOffset = view.reducedMotion ? 0 : -view.time * 30
         ctx.beginPath()
         ctx.arc(0, 0, 20, 0, TAU)
-        ctx.strokeStyle = COLORS.amber
+        ctx.strokeStyle = color
         ctx.stroke()
         ctx.setLineDash([])
       }

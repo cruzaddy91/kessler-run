@@ -1,5 +1,4 @@
-# Static analysis (SAST) for the TypeScript game and these workflows. Python joins the matrix in
-# Phase 2 with the API.
+# Static analysis (SAST) for the TypeScript game, the Python sim and API, and these workflows.
 name: CodeQL
 
 on:
@@ -23,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [javascript-typescript, actions]
+        language: [javascript-typescript, python, actions]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,6 +35,9 @@ jobs:
           config: |
             paths-ignore:
               - '**/*.test.ts'
+              - 'sim-py/tests/**'
+              - 'sim-py/bench/**'
+              - 'api/tests/**'
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:${{ matrix.language }}

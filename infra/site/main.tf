@@ -1,7 +1,11 @@
-# Site stack: the static game behind a CDN.
+# Site stack: the static game behind a CDN, and the API on the same origin.
 #
 #   Private S3 bucket  <-- Origin Access Control (signed requests only) --  CloudFront  <--  players
+#   API Gateway (infra/api)  <-- HTTPS, /v1/* only, never cached ---------/
 #
+# The API shares the site's origin, so the page's Content Security Policy keeps connect-src 'self'
+# and the browser never makes a cross-origin call. The API stack must be applied first; this stack
+# reads its endpoint from remote state.
 # The bucket is never public. CloudFront is the only reader, enforced by the bucket policy's
 # SourceArn condition. A response headers policy adds HSTS, a strict Content Security Policy, and
 # the usual hardening headers. Cache lifetimes come from each object's Cache-Control, which the
@@ -43,6 +47,26 @@ data "aws_caller_identity" "current" {}
 # AWS managed cache policy that honors origin Cache-Control and compresses with gzip and Brotli.
 data "aws_cloudfront_cache_policy" "optimized" {
   name = "Managed-CachingOptimized"
+}
+
+# API responses are never cached at the edge: sessions and submissions are writes, and the
+# leaderboard must be fresh. Every viewer header except Host is forwarded, because API Gateway
+# routes on its own host name.
+data "aws_cloudfront_cache_policy" "disabled" {
+  name = "Managed-CachingDisabled"
+}
+
+data "aws_cloudfront_origin_request_policy" "all_viewer_except_host" {
+  name = "Managed-AllViewerExceptHostHeader"
+}
+
+data "terraform_remote_state" "api" {
+  backend = "s3"
+  config = {
+    bucket = var.state_bucket
+    key    = "api/terraform.tfstate"
+    region = var.region
+  }
 }
 
 resource "aws_s3_bucket" "site" {
@@ -131,6 +155,29 @@ resource "aws_cloudfront_distribution" "site" {
     origin_id                = "site"
     domain_name              = aws_s3_bucket.site.bucket_regional_domain_name
     origin_access_control_id = aws_cloudfront_origin_access_control.site.id
+  }
+
+  origin {
+    origin_id   = "api"
+    domain_name = data.terraform_remote_state.api.outputs.api_domain
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "https-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
+  ordered_cache_behavior {
+    path_pattern               = "/v1/*"
+    target_origin_id           = "api"
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = data.aws_cloudfront_cache_policy.disabled.id
+    origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.security.id
   }
 
   default_cache_behavior {

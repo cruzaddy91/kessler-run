@@ -20,6 +20,10 @@ const KEY_BITS: Record<string, number> = {
   ShiftRight: INPUT.SHIELD,
 }
 
+function isTextField(t: EventTarget | null): boolean {
+  return t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)
+}
+
 export type InputHandlers = {
   /** Called whenever the held mask changes. */
   bits(held: number): void
@@ -72,6 +76,8 @@ export class Input {
 
   private onKeyDown(e: KeyboardEvent): void {
     if (e.ctrlKey || e.metaKey || e.altKey) return
+    // Typing a name on the game-over screen must not pause, mute, or restart the game.
+    if (isTextField(e.target)) return
     if (e.code === 'KeyP' || e.code === 'Escape') {
       if (!e.repeat) this.h.pause()
       e.preventDefault()

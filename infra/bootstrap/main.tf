@@ -117,9 +117,10 @@ resource "aws_iam_role" "deploy" {
   max_session_duration = 3600
 }
 
-# Phase 0 permissions: publish the static site and invalidate the CDN, nothing else. CI reads the
-# bucket and distribution from repository variables, so it never needs Terraform state. Each later
-# phase widens this policy in the same commit that needs it, so the role never holds unused rights.
+# Phase 0 permissions publish the static site and invalidate the CDN; Phase 2 adds API code deploys.
+# CI reads the bucket, distribution, and function from repository variables, so it never needs
+# Terraform state. Each phase widens this policy in the same commit that needs it, so the role never
+# holds unused rights.
 data "aws_iam_policy_document" "deploy" {
   statement {
     sid       = "SitePublish"
@@ -135,6 +136,13 @@ data "aws_iam_policy_document" "deploy" {
       variable = "aws:ResourceTag/Project"
       values   = ["kessler-run"]
     }
+  }
+  # Phase 2: ship new API code. Code only, never configuration, permissions, or invocation.
+  # GetFunction lets the job wait until the new code is live before the smoke test.
+  statement {
+    sid       = "ApiCodeDeploy"
+    actions   = ["lambda:UpdateFunctionCode", "lambda:GetFunction"]
+    resources = ["arn:aws:lambda:${var.region}:${data.aws_caller_identity.current.account_id}:function:kessler-run-api*"]
   }
 }
 
