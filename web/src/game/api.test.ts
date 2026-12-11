@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api, checks, cleanName } from './api.ts'
+import { api, checks, cleanName, testing } from './api.ts'
 
 const RUN = 'AbCdEfGh_-123456'
 
@@ -104,5 +104,75 @@ describe('transport never throws', () => {
     expect(url).toBe('/v1/sessions')
     expect(init.method).toBe('POST')
     expect(JSON.parse(String(init.body))).toEqual({ raceRunId: RUN })
+  })
+})
+
+describe('stats', () => {
+  const good = {
+    schemaVersion: 1,
+    runs: 3,
+    rankedRuns: 2,
+    raceRuns: 1,
+    totalTicks: 4000,
+    averageScore: 900,
+    averageTicks: 1333,
+    bestScore: 2000,
+    inputShare: { thrust: 0.2, fire: 0.1, turn: 0.4 },
+    waves: [{ wave: 1, runs: 2 }, { wave: 3, runs: 1 }],
+    daily: [{ date: '2026-12-10', runs: 3 }],
+  }
+
+  it('accepts a well formed body', () => {
+    expect(checks.stats(good)?.bestScore).toBe(2000)
+  })
+
+  it('rejects wrong versions, bad shares, and bad buckets', () => {
+    expect(checks.stats({ ...good, schemaVersion: 2 })).toBeNull()
+    expect(checks.stats({ ...good, inputShare: { thrust: 2, fire: 0, turn: 0 } })).toBeNull()
+    expect(checks.stats({ ...good, waves: [{ wave: 0, runs: 1 }] })).toBeNull()
+    expect(checks.stats({ ...good, daily: [{ date: 'yesterday', runs: 1 }] })).toBeNull()
+    expect(checks.stats({ ...good, runs: -1 })).toBeNull()
+    expect(checks.stats(null)).toBeNull()
+  })
+
+  it('loads through the client and fails soft offline', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(200, good)))
+    const r = await api.stats()
+    expect(r.ok && r.value.runs).toBe(3)
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('down')))
+    const off = await api.stats()
+    expect(off).toMatchObject({ ok: false, code: 'offline' })
+  })
+})
+
+describe('track', () => {
+  it('sends nothing until the API has answered once, and stops after a failure', async () => {
+    testing.setReachable(false)
+    const f = vi.fn().mockResolvedValue(new Response(null, { status: 503 }))
+    vi.stubGlobal('fetch', f)
+    api.track({ name: 'run_start', mode: 'solo' })
+    expect(f).not.toHaveBeenCalled()
+    testing.setReachable(true)
+    api.track({ name: 'run_start', mode: 'solo' })
+    expect(f).toHaveBeenCalledTimes(1)
+    await Promise.resolve()
+    await Promise.resolve()
+    api.track({ name: 'run_start', mode: 'solo' })
+    expect(f).toHaveBeenCalledTimes(1)
+  })
+
+  it('posts a versioned batch with keepalive and never throws', () => {
+    testing.setReachable(true)
+    const f = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', f)
+    api.track({ name: 'screen_view', screen: 'stats' })
+    const [url, init] = f.mock.calls[0]!
+    expect(url).toBe('/v1/events')
+    expect(init.keepalive).toBe(true)
+    expect(JSON.parse(init.body)).toEqual({ schemaVersion: 1, events: [{ name: 'screen_view', screen: 'stats' }] })
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('down')))
+    expect(() => api.track({ name: 'run_start', mode: 'solo' })).not.toThrow()
+    vi.stubGlobal('fetch', vi.fn(() => { throw new Error('sync') }))
+    expect(() => api.track({ name: 'run_start', mode: 'solo' })).not.toThrow()
   })
 })

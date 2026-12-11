@@ -71,7 +71,9 @@ At game over, enter a name to submit the run. The server replays it before it re
 [leaderboard](#architecture), so every listed score was really played. Pick **Race** on any
 leaderboard row to fly the same field against that player's ghost, drawn as a translucent tug. Ghost
 races are verified but not ranked. When the leaderboard is unreachable, the game plays on and keeps
-your best score on the device.
+your best score on the device. **Stats** on the title screen charts every verified run (totals, where runs
+end, runs per day, and how much of the time players thrust, fire, and turn), counted by the server so a
+client cannot inflate it ([ADR 0006](docs/adr/0006-verified-stats-and-versioned-events.md)).
 
 Add `?seed=<number>` to the address for a repeatable field (custom seeds are never ranked). Sound is synthesized with the Web Audio
 API and starts only after the first key press or tap. The game respects `prefers-reduced-motion`.
@@ -135,7 +137,7 @@ set variables `API_FUNCTION_NAME` (the `function_name` output of `infra/api`) an
 | 0 | Live | Scaffold, CI, infrastructure, deploy pipeline | Terraform, OIDC, CDN hardening, SHA-pinned CI, SAST |
 | 1 | Live | Playable single-player game | Fixed-point simulation, fixed-timestep loop in a Web Worker, property tests, golden replays, cross-browser E2E |
 | 2 | Done | Verified leaderboard and ghost races | FastAPI on Lambda, server-side replay verification, DynamoDB, OpenAPI, cross-language contract tests |
-| 3 | Next | Gameplay analytics | Event schema versioning, Firehose to a Parquet lake, Glue, Athena, dbt with data tests |
+| 3 | In progress | Gameplay analytics (3a telemetry and stats page is built; 3b is the lake) | Event schema versioning, Firehose to a Parquet lake, Glue, Athena, dbt with data tests |
 | 4 | Planned | AI pilot | Gymnasium environment, PPO, MLflow, ONNX in the browser, anomaly detection on submitted runs |
 | 5 | Planned | Operations | SLOs, alarms, tracing, runbooks, load tests, a staged incident and postmortem |
 | 6 | Planned | Live head-to-head | Authoritative WebSocket server on Fargate, client prediction, interpolation |

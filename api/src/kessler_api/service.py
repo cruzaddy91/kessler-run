@@ -16,10 +16,11 @@ from datetime import UTC, datetime
 
 from kessler_sim import hash_hex, replay
 
-from . import codec
+from . import codec, stats
 from .config import Settings
 from .errors import ApiError
 from .models import (
+    EventBatch,
     GhostOut,
     GhostSummary,
     LeaderboardEntry,
@@ -28,12 +29,16 @@ from .models import (
     RunOut,
     RunSubmit,
     SessionOut,
+    StatsOut,
 )
 from .repository import Repository, Run, Session, SessionConflictError
 
 log = logging.getLogger("kessler_api.service")
 
 RANK_WINDOW = 100
+# The only accepted event schema. EventBatch validates the client's value to exactly this, so the log
+# carries the constant rather than echoing client input.
+EVENT_SCHEMA_VERSION = 1
 
 
 def iso(epoch_seconds: float) -> str:
@@ -229,3 +234,35 @@ class Service:
             ticks=run.ticks,
             inputs=[(b, c) for b, c in run.inputs],
         )
+
+    # --- Statistics and client events --------------------------------------------------------------
+
+    def stats(self) -> StatsOut:
+        top = self.repo.top_runs(1)
+        body = stats.summarize(self.repo.get_counters(), self.clock(), top[0].score if top else 0)
+        return StatsOut.model_validate(body)
+
+    def record_events(self, batch: EventBatch) -> None:
+        """Write each event as one JSON log line. CloudWatch Logs is the sink until the Phase 3 lake."""
+        for e in batch.events:
+            log.info(
+                "client event",
+                extra={
+                    "event": "client_event",
+                    "schemaVersion": EVENT_SCHEMA_VERSION,
+                    "eventName": _log_safe(e.name),
+                    "screen": _log_safe(e.screen),
+                    "mode": _log_safe(e.mode),
+                    "code": _log_safe(e.code),
+                },
+            )
+
+
+def _log_safe(value: str | None) -> str | None:
+    """Defense in depth for log lines. Models already allowlist these fields; this keeps a future
+    loosening of a pattern from ever letting a line break or a stray character into the log."""
+    if value is None:
+        return None
+    # The explicit replace calls are the form CodeQL recognizes as a log-injection sanitizer.
+    stripped = value.replace("\r", "").replace("\n", "")
+    return "".join(ch for ch in stripped if ch.isascii() and (ch.isalnum() or ch == "_"))[:32]

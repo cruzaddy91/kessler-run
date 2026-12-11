@@ -32,6 +32,25 @@ export type RunResult = {
 
 export type LeaderboardEntry = { rank: number; runId: string; name: string; score: number; wave: number; ticks: number }
 
+export type Stats = {
+  runs: number
+  rankedRuns: number
+  raceRuns: number
+  totalTicks: number
+  averageScore: number
+  averageTicks: number
+  bestScore: number
+  inputShare: { thrust: number; fire: number; turn: number }
+  waves: { wave: number; runs: number }[]
+  daily: { date: string; runs: number }[]
+}
+
+/** Events the server accepts (schema version 1). Every field is allowlisted on both sides. */
+export type ClientEvent =
+  | { name: 'screen_view'; screen: 'title' | 'board' | 'stats' | 'over' }
+  | { name: 'run_start'; mode: 'solo' | 'race' }
+  | { name: 'submit_failed'; code: string }
+
 export type Ghost = GhostSummary & { seed: number; inputs: RlePair[] }
 
 export type Submission = {
@@ -115,6 +134,39 @@ function ghost(v: unknown): Ghost | null {
   return { ...s, seed: v.seed, inputs }
 }
 
+const share = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 1
+
+function stats(v: unknown): Stats | null {
+  if (!isObj(v) || v.schemaVersion !== 1) return null
+  const { runs, rankedRuns, raceRuns, totalTicks, averageScore, averageTicks, bestScore } = v
+  if (![runs, rankedRuns, raceRuns, totalTicks, averageScore, averageTicks, bestScore].every((n) => isInt(n))) return null
+  const mix = v.inputShare
+  if (!isObj(mix) || !share(mix.thrust) || !share(mix.fire) || !share(mix.turn)) return null
+  if (!Array.isArray(v.waves) || v.waves.length > 50 || !Array.isArray(v.daily) || v.daily.length > 31) return null
+  const waves: Stats['waves'] = []
+  for (const w of v.waves) {
+    if (!isObj(w) || !isInt(w.wave, 1, 50) || !isInt(w.runs)) return null
+    waves.push({ wave: w.wave, runs: w.runs })
+  }
+  const daily: Stats['daily'] = []
+  for (const d of v.daily) {
+    if (!isObj(d) || !isStr(d.date, 10) || !/^\d{4}-\d\d-\d\d$/.test(d.date) || !isInt(d.runs)) return null
+    daily.push({ date: d.date, runs: d.runs })
+  }
+  return {
+    runs: runs as number,
+    rankedRuns: rankedRuns as number,
+    raceRuns: raceRuns as number,
+    totalTicks: totalTicks as number,
+    averageScore: averageScore as number,
+    averageTicks: averageTicks as number,
+    bestScore: bestScore as number,
+    inputShare: { thrust: mix.thrust, fire: mix.fire, turn: mix.turn },
+    waves,
+    daily,
+  }
+}
+
 // --- Transport -------------------------------------------------------------------------------------
 
 /** Friendly text for the error codes the API documents (api/openapi.json). */
@@ -126,6 +178,12 @@ const MESSAGES: Record<string, string> = {
   run_not_found: 'That run is no longer available.',
   invalid_request: 'The name was not accepted. Use letters, digits, spaces, and . _ ! ? -',
 }
+
+/**
+ * True once any API call has succeeded, false again after a telemetry failure. Telemetry only talks to an
+ * API already known to be up, so a dead API is never probed by events and keeps its request budget.
+ */
+let reachable = false
 
 async function call<T>(
   method: 'GET' | 'POST',
@@ -157,6 +215,7 @@ async function call<T>(
       const message = MESSAGES[code] ?? (res.status >= 500 || res.status === 0 ? OFFLINE : 'The request was not accepted.')
       return { ok: false, status: res.status, code, message }
     }
+    reachable = true
     const value = check(data)
     if (value === null) return { ok: false, status: res.status, code: 'bad_response', message: OFFLINE }
     return { ok: true, value }
@@ -179,6 +238,34 @@ export const api = {
   leaderboard(limit = 10): Promise<Result<LeaderboardEntry[]>> {
     return call('GET', `/v1/leaderboard?limit=${limit}`, undefined, leaderboard, 8000)
   },
+  stats(): Promise<Result<Stats>> {
+    return call('GET', '/v1/stats', undefined, stats, 8000)
+  },
+  /**
+   * Fire and forget, and only while the API is known to be up. Never awaited, never throws, and drops the event on any failure: telemetry must not
+   * slow the game or surface an error to a player.
+   */
+  track(event: ClientEvent): void {
+    if (!reachable) return
+    try {
+      void fetch('/v1/events', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ schemaVersion: 1, events: [event] }),
+        keepalive: true,
+        credentials: 'same-origin',
+      }).then(
+        (res) => {
+          if (!res.ok) reachable = false
+        },
+        () => {
+          reachable = false
+        },
+      )
+    } catch {
+      // A browser without fetch keepalive support simply sends nothing.
+    }
+  },
   ghost(runId: string): Promise<Result<Ghost>> {
     if (!RUN_ID_RE.test(runId)) return Promise.resolve({ ok: false, status: 0, code: 'run_not_found', message: MESSAGES.run_not_found! })
     return call('GET', `/v1/runs/${runId}/ghost`, undefined, ghost, 8000)
@@ -192,4 +279,7 @@ export function cleanName(raw: string): string | null {
 }
 
 /** Exported for unit tests. */
-export const checks = { session, runResult, leaderboard, ghost }
+/** Exported for unit tests. */
+export const testing = { setReachable: (v: boolean): void => { reachable = v } }
+
+export const checks = { session, runResult, leaderboard, ghost, stats }

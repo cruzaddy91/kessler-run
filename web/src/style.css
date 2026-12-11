@@ -186,13 +186,15 @@ kbd {
 }
 
 body[data-screen='title'] .hud-cell,
-body[data-screen='board'] .hud-cell {
+body[data-screen='board'] .hud-cell,
+body[data-screen='stats'] .hud-cell {
   visibility: hidden;
 }
 
 body[data-screen='title'] #btn-pause,
 body[data-screen='over'] #btn-pause,
-body[data-screen='board'] #btn-pause {
+body[data-screen='board'] #btn-pause,
+body[data-screen='stats'] #btn-pause {
   display: none;
 }
 
@@ -564,7 +566,8 @@ body.touch .pads {
 
 body.touch[data-screen='title'] .pads,
 body.touch[data-screen='over'] .pads,
-body.touch[data-screen='board'] .pads {
+body.touch[data-screen='board'] .pads,
+body.touch[data-screen='stats'] .pads {
   visibility: hidden;
 }
 
@@ -679,4 +682,65 @@ body.touch .touch-hint {
   display: grid;
   place-content: center;
   color: var(--accent);
+}
+
+/* --- Stats screen ---------------------------------------------------------------------------- */
+
+.card-stats {
+  width: min(100%, 460px);
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 14px 0 0;
+}
+
+.stat-grid div {
+  min-width: 0;
+}
+
+.stat-grid dt {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--steel);
+}
+
+.stat-grid dd {
+  margin: 2px 0 0;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-title {
+  margin: 18px 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--steel);
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart .bar {
+  fill: var(--accent);
+}
+
+.chart .bar.is-zero {
+  fill: var(--steel);
+  opacity: 0.35;
+}
+
+.chart text {
+  fill: var(--steel);
+  font-size: 7px;
+  font-family: inherit;
 }

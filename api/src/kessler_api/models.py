@@ -123,3 +123,54 @@ class ErrorDetail(BaseModel):
 
 class ErrorOut(BaseModel):
     error: ErrorDetail
+
+
+class WaveBucket(BaseModel):
+    wave: int
+    runs: int = Field(description="Verified runs that ended on this wave. The last bucket, 50, means 50 or more.")
+
+
+class DayBucket(BaseModel):
+    date: str = Field(description="UTC calendar day, YYYY-MM-DD.")
+    runs: int
+
+
+class InputShare(BaseModel):
+    thrust: float = Field(description="Share of all verified ticks with thrust held, 0 to 1.")
+    fire: float
+    turn: float
+
+
+class StatsOut(BaseModel):
+    schema_version: int = Field(serialization_alias="schemaVersion")
+    runs: int
+    ranked_runs: int = Field(serialization_alias="rankedRuns")
+    race_runs: int = Field(serialization_alias="raceRuns")
+    total_ticks: int = Field(serialization_alias="totalTicks")
+    average_score: int = Field(serialization_alias="averageScore")
+    average_ticks: int = Field(serialization_alias="averageTicks")
+    best_score: int = Field(serialization_alias="bestScore")
+    input_share: InputShare = Field(serialization_alias="inputShare")
+    waves: list[WaveBucket]
+    daily: list[DayBucket] = Field(description="The last 14 UTC days, oldest first, zero-filled.")
+
+
+EVENT_NAMES = ("screen_view", "run_start", "submit_failed")
+SCREENS = ("title", "board", "stats", "over")
+RUN_MODES = ("solo", "race")
+
+
+class ClientEvent(_Strict):
+    """One client event. Every field is allowlisted, so the log can never carry free text."""
+
+    name: str = Field(pattern="^(" + "|".join(EVENT_NAMES) + ")$")
+    screen: str | None = Field(default=None, pattern="^(" + "|".join(SCREENS) + ")$")
+    mode: str | None = Field(default=None, pattern="^(" + "|".join(RUN_MODES) + ")$")
+    code: str | None = Field(default=None, pattern=r"^[a-z_]{1,32}$")
+
+
+class EventBatch(_Strict):
+    schema_version: StrictInt = Field(
+        alias="schemaVersion", ge=1, le=1, description="Event schema version. Only 1 exists."
+    )
+    events: list[ClientEvent] = Field(min_length=1, max_length=20)

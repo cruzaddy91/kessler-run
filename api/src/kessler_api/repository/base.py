@@ -62,3 +62,7 @@ class Repository(Protocol):
     def top_runs(self, limit: int) -> list[Run]:
         """Ranked runs, best score first; ties go to the earlier run."""
         ...
+
+    def get_counters(self) -> dict[str, int]:
+        """The running statistics counters (see stats.py). Empty before the first verified run."""
+        ...

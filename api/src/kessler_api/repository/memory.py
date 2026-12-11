@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import threading
 
+from .. import stats
 from .base import Run, Session, SessionConflictError
 
 
@@ -13,6 +14,7 @@ class MemoryRepository:
         self._lock = threading.Lock()
         self._sessions: dict[str, Session] = {}
         self._runs: dict[str, Run] = {}
+        self._counters: dict[str, int] = {}
 
     def put_session(self, session: Session) -> None:
         with self._lock:
@@ -30,6 +32,8 @@ class MemoryRepository:
                 raise SessionConflictError(run.session_id)
             s.run_id = run.run_id
             self._runs[run.run_id] = copy.deepcopy(run)
+            for k, v in _run_deltas(run).items():
+                self._counters[k] = self._counters.get(k, 0) + v
 
     def get_run(self, run_id: str) -> Run | None:
         with self._lock:
@@ -46,3 +50,13 @@ class MemoryRepository:
             summary.inputs = []
             out.append(summary)
         return out
+
+    def get_counters(self) -> dict[str, int]:
+        with self._lock:
+            return dict(self._counters)
+
+
+def _run_deltas(run: Run) -> dict[str, int]:
+    return stats.deltas(
+        ranked=run.ranked, ticks=run.ticks, score=run.score, wave=run.wave, created_ms=run.created_ms, pairs=run.inputs
+    )

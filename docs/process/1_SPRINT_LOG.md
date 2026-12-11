@@ -77,6 +77,29 @@ Work completed, in order:
 | CI | `python` job, uv in the web job, API code deploy and smoke, CodeQL for Python, ruleset and Dependabot updates |
 | Docs | ADR 0004 and 0005, README, SECURITY, CHANGELOG, this entry |
 
+## Phase 3a, telemetry and a stats page, 2026-12-11
+
+- **Started.** Phase 2 live; Phase 3 narrowed by the parent agent to telemetry and a stats page first.
+  The data lake (Firehose, Parquet, Glue, Athena, dbt) is Phase 3b and not started.
+- **Type.** Additive. Branch `feat/phase-3-telemetry`, local commits only. No infra change: the API
+  Gateway catch-all route already covers the new paths, and the Lambda role already has `UpdateItem`
+  and `GetItem` on the table.
+- **Rollback.** Delete the branch. After deploy, redeploy the previous Lambda zip and site. The
+  `STATS#global` item is inert and can be deleted by hand.
+- **Goal.** `make verify` green; `make e2e` green in Chromium and WebKit at phone and desktop sizes,
+  including the Stats screen with data and with the API down.
+
+Work completed, in order:
+
+| Step | Result |
+| --- | --- |
+| Stats module | `stats.py`: pure counter deltas and summary, input mix from the run-length log |
+| Repositories | Memory and DynamoDB both count inside the run transaction; `get_counters` is one `GetItem` |
+| API | `GET /v1/stats`, `POST /v1/events` (versioned, allowlisted, logged); OpenAPI regenerated |
+| Web | Stats screen with totals and two SVG bar charts (attributes only, CSP safe); events for screen view, run start, submit failure |
+| Tests | 18 new API tests on memory and moto; 4 new unit tests; 2 new E2E tests per browser project (E14) |
+| Docs | ADR 0006, README, CHANGELOG, this entry |
+
 ## Open
 
 - Create the GitHub repo, first push, apply the ruleset, set the four repository variables

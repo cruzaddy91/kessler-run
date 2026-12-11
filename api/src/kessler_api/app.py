@@ -17,12 +17,14 @@ from .middleware import RequestContext
 from .models import (
     RUN_ID_PATTERN,
     ErrorOut,
+    EventBatch,
     GhostOut,
     LeaderboardOut,
     RunOut,
     RunSubmit,
     SessionCreate,
     SessionOut,
+    StatsOut,
 )
 from .repository import Repository, build_repository
 from .service import Service
@@ -115,6 +117,29 @@ def create_app(
         # A stored run never changes, so browsers may keep it.
         response.headers["Cache-Control"] = "public, max-age=86400, immutable"
         return svc.ghost(run_id)
+
+    @v1.get(
+        "/stats",
+        response_model=StatsOut,
+        response_model_by_alias=True,
+        summary="Gameplay statistics over every verified run",
+        responses=_errors(422),
+    )
+    def stats(response: Response) -> StatsOut:
+        # Browsers reuse it for 30 s. CloudFront does not cache /v1/*, so the counters never go stale for long.
+        response.headers["Cache-Control"] = "public, max-age=30"
+        return svc.stats()
+
+    @v1.post(
+        "/events",
+        status_code=204,
+        summary="Record client events (schema version 1)",
+        description="Fire and forget. Names and values are allowlisted; the body is logged, never stored.",
+        responses=_errors(413, 422),
+    )
+    def events(body: EventBatch) -> Response:
+        svc.record_events(body)
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
     app.include_router(v1)
     # Outermost, so the size limit and the request id apply to every route, including 404s.
