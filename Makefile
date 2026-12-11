@@ -2,11 +2,11 @@
 SHELL := /bin/bash
 
 STACKS := infra/bootstrap infra/lake infra/api infra/site
-PY_PACKAGES := sim-py api
+PY_PACKAGES := sim-py api analytics
 
 .PHONY: help web-install dev lint-web typecheck test-web build e2e e2e-browsers fixtures \
 	py-sync lint-py fmt-py test-sim test-api openapi bench api-dev lambda-zip \
-	lint-infra fmt-infra deploy smoke smoke-api verify clean
+	test-dbt lint-infra fmt-infra deploy smoke smoke-api verify clean
 
 help:
 	@echo "make web-install  -- install the front end's locked dependencies (npm ci)"
@@ -24,6 +24,7 @@ help:
 	@echo "make test-sim     -- Python sim tests: golden contract, numerics, Node oracle cross-check"
 	@echo "make test-api     -- API tests on the memory repository and on DynamoDB through moto"
 	@echo "make openapi      -- regenerate api/openapi.json from the FastAPI app"
+	@echo "make test-dbt      -- dbt models and tests on sample Parquet (DuckDB); also proves the tests fail on bad data"
 	@echo "make bench        -- replay benchmark that justifies the run-length cap"
 	@echo "make api-dev      -- local API at http://127.0.0.1:8787 (memory repository; make dev proxies /v1)"
 	@echo "make lambda-zip   -- build the arm64 Lambda zip at build/lambda/kessler-run-api.zip"
@@ -86,6 +87,11 @@ test-sim: py-sync web/node_modules
 test-api: py-sync
 	cd api && uv run --locked pytest -q
 
+# dbt on sample Parquet through DuckDB: the models and tests must pass on good data, and the tests must
+# fail on deliberately corrupt data, which proves they can fail.
+test-dbt: py-sync
+	scripts/test-dbt.sh
+
 openapi: py-sync
 	cd api && uv run --locked python -c "import json; from kessler_api.app import create_app; from kessler_api.config import Settings; open('openapi.json', 'w').write(json.dumps(create_app(settings=Settings()).openapi(), indent=2) + '\\n')"
 
@@ -119,7 +125,7 @@ smoke:
 smoke-api:
 	scripts/smoke-api.sh "$$(terraform -chdir=infra/site output -raw url)"
 
-verify: lint-web typecheck test-web build lint-py test-sim test-api lint-infra
+verify: lint-web typecheck test-web build lint-py test-sim test-api test-dbt lint-infra
 	@echo "verify OK"
 
 clean:

@@ -115,6 +115,10 @@ Work completed, in order:
 | Step | Result |
 | --- | --- |
 | Schema contract | `analytics/schema/events_v1.json`, the one definition the API, Glue, and dbt must agree on |
+| API | `lake.py` records and sinks (null, list, Firehose); verified runs and client events emit; failures never reach a request; 21 new tests |
+| Infra | `infra/lake` (S3, Firehose to Parquet, Glue with partition projection, Athena workgroup with a scan cap); `infra/api` takes an optional `lake_stream_arn`; contract tests tie Glue columns to the API |
+| dbt | `analytics/` with 7 models, 25 tests, a DuckDB target on sample Parquet, and a corrupt-data run that must fail (`make test-dbt`) |
+| Docs | ADR 0007, `analytics/README.md`, README, CHANGELOG, this entry |
 
 ## Open
 

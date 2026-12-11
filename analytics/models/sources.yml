@@ -1,0 +1,12 @@
+version: 2
+
+sources:
+  - name: lake
+    description: Parquet written by Firehose (infra/lake). One table, two kinds of row.
+    schema: kessler_run
+    tables:
+      - name: events
+        description: Client events and verified runs, schema version 1 (analytics/schema/events_v1.json).
+        meta:
+          # Read by the duckdb target only. Athena finds the table through the Glue catalog.
+          external_location: "read_parquet('{{ env_var('KESSLER_SAMPLE_DIR', 'seed/sample') }}/events/*/*.parquet', hive_partitioning = true)"

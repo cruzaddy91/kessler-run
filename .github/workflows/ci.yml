@@ -86,6 +86,8 @@ jobs:
         run: make test-sim
       - name: API tests (memory repository and DynamoDB through moto)
         run: make test-api
+      - name: dbt models and tests on sample lake data (DuckDB), including a corrupt run that must fail
+        run: make test-dbt
       - name: Build the Lambda zip (arm64)
         run: make lambda-zip
       - name: Keep the Lambda zip for the deploy job
