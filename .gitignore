@@ -38,3 +38,9 @@ playwright-report/
 *.swp
 .vscode/
 .idea/
+
+# --- dbt ---------------------------------------------------------------------
+analytics/target/
+analytics/logs/
+analytics/dbt_packages/
+analytics/seed/sample/

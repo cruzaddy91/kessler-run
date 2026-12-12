@@ -52,6 +52,10 @@ All notable changes to this project are recorded here. The format follows
   series, and the input mix, all counted from verified runs inside the run transaction.
   `POST /v1/events` takes versioned, allowlisted client events and logs them as JSON. A Stats screen
   with two SVG bar charts. ADR 0006.
+- Phase 3b, the gameplay data lake. The API emits versioned, identity-free records for client events
+  and verified runs to a Firehose stream that writes Parquet to S3 (`infra/lake`, with Glue partition
+  projection and an Athena workgroup that caps scans). A dbt project in `analytics/` models them,
+  tested on DuckDB with `make test-dbt`. ADR 0007. Not applied to AWS.
 
 ### Changed
 

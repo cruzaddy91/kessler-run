@@ -31,6 +31,8 @@ class Settings:
     max_body_bytes: int = DEFAULT_MAX_BODY_BYTES
     #: Development and end-to-end tests only. Every session gets this seed. Refused with DynamoDB.
     fixed_seed: int | None = None
+    #: Firehose delivery stream for the data lake. Empty means no lake, which is the local default.
+    lake_stream: str = ""
 
     def __post_init__(self) -> None:
         if self.repository not in ("memory", "dynamodb"):
@@ -54,4 +56,5 @@ class Settings:
             session_ttl_seconds=int(e.get("KESSLER_SESSION_TTL_SECONDS", DEFAULT_SESSION_TTL_SECONDS)),
             max_body_bytes=int(e.get("KESSLER_MAX_BODY_BYTES", DEFAULT_MAX_BODY_BYTES)),
             fixed_seed=int(fixed) & 0xFFFFFFFF if fixed else None,
+            lake_stream=e.get("KESSLER_LAKE_STREAM", ""),
         )

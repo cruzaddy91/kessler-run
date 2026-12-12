@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "description": "One row per lake event. The API writes it (api/src/kessler_api/lake.py), Firehose converts it to Parquet using the Glue table in infra/lake, and dbt reads it. Tests keep all three identical. No player name, session id, or network address is ever recorded.",
+  "partition": { "name": "dt", "type": "string", "format": "yyyy-MM-dd", "note": "Ingestion day, set by the Firehose S3 prefix. Not part of the record." },
+  "columns": [
+    { "name": "event_id", "type": "string", "note": "Random id. dbt deduplicates on it, because Firehose delivers at least once." },
+    { "name": "schema_version", "type": "int" },
+    { "name": "kind", "type": "string", "values": ["client_event", "run_verified"] },
+    { "name": "occurred_ms", "type": "bigint", "note": "Server clock, milliseconds since the epoch." },
+    { "name": "event_name", "type": "string", "note": "client_event only: screen_view, run_start, submit_failed." },
+    { "name": "screen", "type": "string", "note": "client_event screen_view only." },
+    { "name": "mode", "type": "string", "note": "client_event run_start only: solo or race." },
+    { "name": "code", "type": "string", "note": "client_event submit_failed only." },
+    { "name": "run_id", "type": "string", "note": "run_verified only." },
+    { "name": "ranked", "type": "boolean", "note": "run_verified only." },
+    { "name": "score", "type": "int", "note": "run_verified only." },
+    { "name": "wave", "type": "int", "note": "run_verified only." },
+    { "name": "ticks", "type": "int", "note": "run_verified only." },
+    { "name": "thrust_ticks", "type": "int", "note": "run_verified only." },
+    { "name": "fire_ticks", "type": "int", "note": "run_verified only." },
+    { "name": "turn_ticks", "type": "int", "note": "run_verified only." },
+    { "name": "replay_ms", "type": "double", "note": "run_verified only. Server replay time." }
+  ]
+}

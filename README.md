@@ -137,7 +137,7 @@ set variables `API_FUNCTION_NAME` (the `function_name` output of `infra/api`) an
 | 0 | Live | Scaffold, CI, infrastructure, deploy pipeline | Terraform, OIDC, CDN hardening, SHA-pinned CI, SAST |
 | 1 | Live | Playable single-player game | Fixed-point simulation, fixed-timestep loop in a Web Worker, property tests, golden replays, cross-browser E2E |
 | 2 | Done | Verified leaderboard and ghost races | FastAPI on Lambda, server-side replay verification, DynamoDB, OpenAPI, cross-language contract tests |
-| 3 | In progress | Gameplay analytics (3a telemetry and stats page is built; 3b is the lake) | Event schema versioning, Firehose to a Parquet lake, Glue, Athena, dbt with data tests |
+| 3 | 3a live, 3b built | Gameplay analytics (3a telemetry and stats page; 3b the lake, not yet applied) | Event schema versioning, Firehose to a Parquet lake, Glue, Athena, dbt with data tests |
 | 4 | Planned | AI pilot | Gymnasium environment, PPO, MLflow, ONNX in the browser, anomaly detection on submitted runs |
 | 5 | Planned | Operations | SLOs, alarms, tracing, runbooks, load tests, a staged incident and postmortem |
 | 6 | Planned | Live head-to-head | Authoritative WebSocket server on Fargate, client prediction, interpolation |
@@ -210,6 +210,7 @@ Later phases add the data lake and the model. The full target is in the
 | [docs/adr](docs/adr) | Architecture decision records |
 | [fixtures/replays](fixtures/replays) | Golden replays and their schema, the contract for every port of the simulation |
 | [sim-py](sim-py) | The Python port of the simulation, its contract tests, and the replay benchmark |
+| [analytics](analytics) | dbt models over the gameplay lake, tested on DuckDB ([ADR 0007](docs/adr/0007-gameplay-data-lake.md)) |
 | [api](api) and [api/openapi.json](api/openapi.json) | The leaderboard API and its OpenAPI document |
 | [SECURITY.md](SECURITY.md) | Controls and how to report a vulnerability |
 | [CHANGELOG.md](CHANGELOG.md) | Notable changes |

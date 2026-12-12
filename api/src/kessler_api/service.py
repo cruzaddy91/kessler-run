@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 
 from kessler_sim import hash_hex, replay
 
-from . import codec, stats
+from . import codec, lake, stats
 from .config import Settings
 from .errors import ApiError
 from .models import (
@@ -52,10 +52,12 @@ class Service:
         settings: Settings,
         clock: Callable[[], float] = time.time,
         seed_source: Callable[[], int] | None = None,
+        sink: lake.Sink | None = None,
     ) -> None:
         self.repo = repo
         self.settings = settings
         self.clock = clock
+        self.sink: lake.Sink = sink if sink is not None else lake.build_sink(settings)
         if seed_source is not None:
             self._seed = seed_source
         elif settings.fixed_seed is not None:
@@ -170,6 +172,18 @@ class Service:
                 "replayMs": replay_ms,
             },
         )
+        self.sink.put(
+            lake.run_verified_record(
+                run.created_ms,
+                run_id=run.run_id,
+                ranked=ranked,
+                score=run.score,
+                wave=run.wave,
+                ticks=total,
+                mix=stats.input_mix(pairs),
+                replay_ms=replay_ms,
+            )
+        )
         return self._run_out(run), True
 
     def _replayed_submission(self, session: Session, digest: str, name: str) -> RunOut:
@@ -243,8 +257,10 @@ class Service:
         return StatsOut.model_validate(body)
 
     def record_events(self, batch: EventBatch) -> None:
-        """Write each event as one JSON log line. CloudWatch Logs is the sink until the Phase 3 lake."""
+        """Send each event to the lake and also write it as one JSON log line, so a lake outage loses nothing."""
+        now_ms = int(self.clock() * 1000)
         for e in batch.events:
+            self.sink.put(lake.client_event_record(now_ms, name=e.name, screen=e.screen, mode=e.mode, code=e.code))
             log.info(
                 "client event",
                 extra={

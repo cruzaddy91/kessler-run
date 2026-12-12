@@ -1,0 +1,29 @@
+version: 2
+
+models:
+  - name: fct_runs
+    description: One row per verified run.
+    columns:
+      - name: run_id
+        data_tests: [unique, not_null]
+      - name: ranked
+        data_tests: [not_null]
+
+  - name: daily_activity
+    description: One row per UTC day with any activity.
+    columns:
+      - name: occurred_date
+        data_tests: [unique, not_null]
+
+  - name: screen_funnel
+    description: Screen views per day and screen.
+    columns:
+      - name: share_of_day
+        data_tests:
+          - not_null
+
+  - name: wave_distribution
+    description: Where verified runs end.
+    columns:
+      - name: wave
+        data_tests: [unique, not_null]

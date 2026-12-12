@@ -33,3 +33,14 @@ variable "throttle_rate" {
   type        = number
   default     = 10
 }
+
+variable "lake_stream_arn" {
+  description = "Firehose delivery stream ARN from infra/lake (output stream_arn). Empty turns the data lake off: the API sends nothing and keeps working."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.lake_stream_arn == "" || can(regex("^arn:aws:firehose:[a-z0-9-]+:[0-9]{12}:deliverystream/[A-Za-z0-9_.-]+$", var.lake_stream_arn))
+    error_message = "lake_stream_arn must be empty or a Firehose delivery stream ARN."
+  }
+}

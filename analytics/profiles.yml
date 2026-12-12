@@ -1,0 +1,22 @@
+# No secrets here. Athena credentials come from the standard AWS environment or profile.
+#
+#   export KESSLER_ATHENA_WORKGROUP=$(terraform -chdir=../infra/lake output -raw workgroup)
+#   export KESSLER_ATHENA_RESULTS=$(terraform -chdir=../infra/lake output -raw results_location)
+#   uv run dbt build --profiles-dir . --target athena
+#
+# The duckdb target reads sample Parquet from KESSLER_SAMPLE_DIR and is what `make test-dbt` uses.
+kessler:
+  target: duckdb
+  outputs:
+    athena:
+      type: athena
+      region_name: us-east-1
+      database: awsdatacatalog
+      schema: kessler_run
+      work_group: "{{ env_var('KESSLER_ATHENA_WORKGROUP') }}"
+      s3_staging_dir: "{{ env_var('KESSLER_ATHENA_RESULTS') }}"
+      threads: 4
+    duckdb:
+      type: duckdb
+      path: ":memory:"
+      threads: 1

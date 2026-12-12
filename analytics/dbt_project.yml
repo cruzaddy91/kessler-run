@@ -1,0 +1,19 @@
+name: kessler_analytics
+version: "0.1.0"
+config-version: 2
+profile: kessler
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+clean-targets: ["target", "dbt_packages", "logs"]
+
+# Views everywhere. The data is small, so there is nothing to gain from writing tables to S3, and a
+# view needs no storage setup beyond the Glue database dbt creates.
+models:
+  kessler_analytics:
+    +materialized: view
+    staging:
+      +schema: staging
+    marts:
+      +schema: marts

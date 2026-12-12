@@ -100,6 +100,26 @@ Work completed, in order:
 | Tests | 18 new API tests on memory and moto; 4 new unit tests; 2 new E2E tests per browser project (E14) |
 | Docs | ADR 0006, README, CHANGELOG, this entry |
 
+## Phase 3b, the gameplay data lake, 2026-12-11
+
+- **Started.** Phase 3a live; parent agent chose direct Lambda to Firehose delivery (not a log subscription).
+- **Type.** Additive. Branch `feat/phase-3b-lake`, local commits only. New `infra/lake` stack, tagged
+  `Project=kessler-run`; `infra/api` gains an optional stream variable, one IAM statement, and one
+  environment variable. **Nothing applied from this branch.**
+- **Rollback.** Delete the branch. After apply, set `lake_stream_arn` back to empty in `infra/api` (the
+  API goes quiet and keeps working), then `terraform destroy` on `infra/lake`.
+- **Goal.** `make verify` green with the lake contract tests and the dbt build on sample data.
+
+Work completed, in order:
+
+| Step | Result |
+| --- | --- |
+| Schema contract | `analytics/schema/events_v1.json`, the one definition the API, Glue, and dbt must agree on |
+| API | `lake.py` records and sinks (null, list, Firehose); verified runs and client events emit; failures never reach a request; 21 new tests |
+| Infra | `infra/lake` (S3, Firehose to Parquet, Glue with partition projection, Athena workgroup with a scan cap); `infra/api` takes an optional `lake_stream_arn`; contract tests tie Glue columns to the API |
+| dbt | `analytics/` with 7 models, 25 tests, a DuckDB target on sample Parquet, and a corrupt-data run that must fail (`make test-dbt`) |
+| Docs | ADR 0007, `analytics/README.md`, README, CHANGELOG, this entry |
+
 ## Open
 
 - Create the GitHub repo, first push, apply the ruleset, set the four repository variables
