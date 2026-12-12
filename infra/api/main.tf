@@ -146,6 +146,15 @@ data "aws_iam_policy_document" "lambda" {
       resources = [statement.value]
     }
   }
+  # The interim path: JSON lines into one prefix of the lake bucket. One action, one prefix.
+  dynamic "statement" {
+    for_each = var.lake_bucket == "" ? [] : [var.lake_bucket]
+    content {
+      sid       = "LakeRaw"
+      actions   = ["s3:PutObject"]
+      resources = ["arn:aws:s3:::${statement.value}/events-raw/*"]
+    }
+  }
   statement {
     sid       = "Table"
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"]
@@ -182,6 +191,7 @@ resource "aws_lambda_function" "api" {
       },
       # The stream name is the last path segment of its ARN.
       var.lake_stream_arn == "" ? {} : { KESSLER_LAKE_STREAM = element(split("/", var.lake_stream_arn), 1) },
+      var.lake_bucket == "" ? {} : { KESSLER_LAKE_BUCKET = var.lake_bucket },
     )
   }
 

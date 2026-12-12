@@ -6,6 +6,7 @@ sources:
     schema: kessler_run
     tables:
       - name: events
+        identifier: "{{ var('lake_events_table') }}"
         description: Client events and verified runs, schema version 1 (analytics/schema/events_v1.json).
         meta:
           # Read by the duckdb target only. Athena finds the table through the Glue catalog.

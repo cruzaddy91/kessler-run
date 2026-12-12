@@ -44,3 +44,14 @@ variable "lake_stream_arn" {
     error_message = "lake_stream_arn must be empty or a Firehose delivery stream ARN."
   }
 }
+
+variable "lake_bucket" {
+  description = "Lake S3 bucket from infra/lake (output bucket). The API writes JSON lines to its events-raw/ prefix. Used only while lake_stream_arn is empty. Empty turns this path off."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.lake_bucket == "" || can(regex("^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$", var.lake_bucket))
+    error_message = "lake_bucket must be empty or a valid S3 bucket name."
+  }
+}

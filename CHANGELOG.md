@@ -55,7 +55,7 @@ All notable changes to this project are recorded here. The format follows
 - Phase 3b, the gameplay data lake. The API emits versioned, identity-free records for client events
   and verified runs to a Firehose stream that writes Parquet to S3 (`infra/lake`, with Glue partition
   projection and an Athena workgroup that caps scans). A dbt project in `analytics/` models them,
-  tested on DuckDB with `make test-dbt`. ADR 0007. Not applied to AWS.
+  tested on DuckDB with `make test-dbt`. ADR 0007. Firehose is optional (`enable_firehose`), because it needs a Paid Plan account; until then the API writes JSON lines straight to S3 and Athena reads `events_raw`.
 
 ### Changed
 

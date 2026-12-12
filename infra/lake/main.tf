@@ -2,7 +2,11 @@
 #
 #   API Lambda --PutRecord--> Firehose --JSON to Parquet (Glue schema)--> S3 --> Athena --> dbt
 #
-# One table, `events`, holds client events and verified runs, told apart by `kind`. The schema lives
+# Two ways in, one schema. Until the account is on a Paid Plan (Firehose is paid-only), the API writes
+# newline-delimited JSON straight to S3 and Athena reads the `events_raw` table. After the upgrade,
+# set enable_firehose and the API's stream, and Firehose writes Parquet that the `events` table reads.
+#
+# One table shape, `events` / `events_raw`, holds client events and verified runs, told apart by `kind`. The schema lives
 # in analytics/schema/events_v1.json; a test keeps it equal to the Glue columns below and to the
 # API's records. Apply this stack before infra/api, then pass its stream_arn to infra/api.
 
@@ -104,6 +108,17 @@ resource "aws_s3_bucket_lifecycle_configuration" "lake" {
     status = "Enabled"
     filter {
       prefix = "events/"
+    }
+    expiration {
+      days = var.raw_retention_days
+    }
+  }
+
+  rule {
+    id     = "expire-raw-events"
+    status = "Enabled"
+    filter {
+      prefix = "events-raw/"
     }
     expiration {
       days = var.raw_retention_days
@@ -219,6 +234,53 @@ resource "aws_glue_catalog_table" "events" {
   }
 }
 
+# The interim table: the same columns over newline-delimited JSON the API writes to events-raw/.
+# Drop it, or keep it for history, once Firehose is live.
+resource "aws_glue_catalog_table" "events_raw" {
+  name          = "events_raw"
+  database_name = aws_glue_catalog_database.lake.name
+  table_type    = "EXTERNAL_TABLE"
+  description   = "Client events and verified runs as JSON lines, written by the API directly (no Firehose)"
+
+  parameters = {
+    "classification"              = "json"
+    "EXTERNAL"                    = "TRUE"
+    "projection.enabled"          = "true"
+    "projection.dt.type"          = "date"
+    "projection.dt.format"        = "yyyy-MM-dd"
+    "projection.dt.range"         = "${var.partition_start},NOW"
+    "projection.dt.interval"      = "1"
+    "projection.dt.interval.unit" = "DAYS"
+    "storage.location.template"   = "s3://${aws_s3_bucket.lake.bucket}/events-raw/dt=$${dt}/"
+  }
+
+  partition_keys {
+    name = "dt"
+    type = "string"
+  }
+
+  storage_descriptor {
+    location      = "s3://${aws_s3_bucket.lake.bucket}/events-raw/"
+    input_format  = "org.apache.hadoop.mapred.TextInputFormat"
+    output_format = "org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat"
+
+    ser_de_info {
+      serialization_library = "org.openx.data.jsonserde.JsonSerDe"
+      parameters = {
+        "ignore.malformed.json" = "true"
+      }
+    }
+
+    dynamic "columns" {
+      for_each = local.events_columns
+      content {
+        name = columns.value.name
+        type = columns.value.type
+      }
+    }
+  }
+}
+
 # --- Delivery ------------------------------------------------------------------------------------
 
 resource "aws_cloudwatch_log_group" "firehose" {
@@ -289,6 +351,7 @@ resource "aws_iam_role_policy" "firehose" {
 }
 
 resource "aws_kinesis_firehose_delivery_stream" "events" {
+  count       = var.enable_firehose ? 1 : 0
   name        = local.name
   destination = "extended_s3"
 

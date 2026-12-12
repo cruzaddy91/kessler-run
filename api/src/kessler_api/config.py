@@ -33,6 +33,8 @@ class Settings:
     fixed_seed: int | None = None
     #: Firehose delivery stream for the data lake. Empty means no lake, which is the local default.
     lake_stream: str = ""
+    #: S3 bucket for the interim lake path (no Firehose). Ignored when a stream is set.
+    lake_bucket: str = ""
 
     def __post_init__(self) -> None:
         if self.repository not in ("memory", "dynamodb"):
@@ -57,4 +59,5 @@ class Settings:
             max_body_bytes=int(e.get("KESSLER_MAX_BODY_BYTES", DEFAULT_MAX_BODY_BYTES)),
             fixed_seed=int(fixed) & 0xFFFFFFFF if fixed else None,
             lake_stream=e.get("KESSLER_LAKE_STREAM", ""),
+            lake_bucket=e.get("KESSLER_LAKE_BUCKET", ""),
         )

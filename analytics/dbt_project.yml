@@ -17,3 +17,8 @@ models:
       +schema: staging
     marts:
       +schema: marts
+
+vars:
+  # events_raw while the API writes JSON straight to S3 (no Firehose); events once Firehose writes Parquet.
+  # infra/lake prints the right one: terraform -chdir=../infra/lake output -raw events_table
+  lake_events_table: events_raw

@@ -24,9 +24,10 @@ tests to fail.
 Needs `infra/lake` applied and some traffic. Credentials come from the usual AWS environment.
 
 ```bash
+export KESSLER_ATHENA_TABLE=$(terraform -chdir=../infra/lake output -raw events_table)
 export KESSLER_ATHENA_WORKGROUP=$(terraform -chdir=../infra/lake output -raw workgroup)
 export KESSLER_ATHENA_RESULTS=$(terraform -chdir=../infra/lake output -raw results_location)
-uv run dbt build --profiles-dir . --target athena
+uv run dbt build --profiles-dir . --target athena --vars "{lake_events_table: $KESSLER_ATHENA_TABLE}"
 ```
 
 Queries run in the lake's Athena workgroup, which cancels any query that scans more than 100 MB.
