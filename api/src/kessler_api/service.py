@@ -259,8 +259,13 @@ class Service:
     def record_events(self, batch: EventBatch) -> None:
         """Send each event to the lake and also write it as one JSON log line, so a lake outage loses nothing."""
         now_ms = int(self.clock() * 1000)
+        self.sink.put_many(
+            [
+                lake.client_event_record(now_ms, name=e.name, screen=e.screen, mode=e.mode, code=e.code)
+                for e in batch.events
+            ]
+        )
         for e in batch.events:
-            self.sink.put(lake.client_event_record(now_ms, name=e.name, screen=e.screen, mode=e.mode, code=e.code))
             log.info(
                 "client event",
                 extra={

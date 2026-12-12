@@ -68,3 +68,29 @@ which proves they can fail.
   this scale. If volume grew, a compaction job would be the fix.
 - **Late and duplicate data.** Dedup is by `event_id` over the whole table. At larger scale, make the
   staging model incremental.
+
+## Addendum, 2026-12-11: the interim path for a Free Plan account
+
+The first apply of `infra/lake` failed on the Firehose stream with `SubscriptionRequiredException`.
+Evidence: the account is on the AWS Free Plan, AWS lists Amazon Data Firehose as Paid Plan only, a
+read-only `ListDeliveryStreams` fails the same way while Glue calls on the same credentials succeed,
+and IAM simulation allows every action. The cause is the plan, not the configuration. Every other
+service in this project is on the Free list.
+
+So Firehose became a switch, and the lake works without it.
+
+- `enable_firehose` (default `false`) in `infra/lake` controls the stream. Everything else applies.
+- The API has a second sink, `S3Sink`. It writes one newline-delimited JSON object per request to
+  `events-raw/dt=YYYY-MM-DD/` with a single `PutObject`, the only S3 action its role gets, on that
+  prefix only. A batch that crosses midnight splits into one object per UTC day.
+- A second Glue table, `events_raw`, reads that prefix with the same columns, so dbt's models are
+  unchanged. `lake_events_table` selects the table, and `terraform output events_table` prints it.
+- Sink choice at run time. Stream set means Firehose. Else bucket set means S3. Else nothing.
+
+Switching after an upgrade to the Paid Plan: set `enable_firehose = true` and apply `infra/lake`,
+pass its `stream_arn` to `infra/api` as `lake_stream_arn`, and set `lake_events_table` to `events`.
+The `events_raw` history stays queryable, and a `union all` in a staging model can join both tables.
+
+Trade-off. One object per request makes many small files. That is harmless at hobby volume and is
+the reason Firehose, which batches into Parquet, remains the target. The Free Plan also ends on
+2027-03-23 or when its credits run out, whichever is first, so the upgrade is a matter of when.

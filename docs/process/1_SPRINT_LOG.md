@@ -119,6 +119,8 @@ Work completed, in order:
 | Infra | `infra/lake` (S3, Firehose to Parquet, Glue with partition projection, Athena workgroup with a scan cap); `infra/api` takes an optional `lake_stream_arn`; contract tests tie Glue columns to the API |
 | dbt | `analytics/` with 7 models, 25 tests, a DuckDB target on sample Parquet, and a corrupt-data run that must fail (`make test-dbt`) |
 | Docs | ADR 0007, `analytics/README.md`, README, CHANGELOG, this entry |
+| First apply (E15) | 13 of 14 created. The Firehose stream failed with `SubscriptionRequiredException`: the account is on the AWS Free Plan and Firehose is Paid Plan only. Read-only discovery confirmed it (control: Glue works, IAM simulation allows everything) |
+| Interim path | `enable_firehose` switch (default off); API `S3Sink` writes JSON lines to `events-raw/`; Glue table `events_raw`; dbt source table is a variable; Athena-safe timestamp compare; 11 new tests |
 
 ## Open
 

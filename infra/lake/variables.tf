@@ -27,3 +27,9 @@ variable "raw_retention_days" {
   type        = number
   default     = 400
 }
+
+variable "enable_firehose" {
+  description = "Create the Firehose delivery stream. It needs a Paid Plan account (the Free Plan refuses it with SubscriptionRequiredException). Leave false until then: the API writes JSON straight to S3 and Athena reads the events_raw table."
+  type        = bool
+  default     = false
+}

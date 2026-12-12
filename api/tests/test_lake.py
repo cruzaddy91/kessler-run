@@ -139,3 +139,70 @@ def test_build_sink_follows_the_setting() -> None:
 def test_settings_read_the_stream_from_the_environment() -> None:
     assert Settings.from_env({"KESSLER_LAKE_STREAM": "abc"}).lake_stream == "abc"
     assert Settings.from_env({}).lake_stream == ""
+
+
+class _S3Stub:
+    def __init__(self, fail: bool = False) -> None:
+        self.puts: list[dict] = []
+        self.fail = fail
+
+    def put_object(self, **kw: object) -> None:
+        if self.fail:
+            raise RuntimeError("s3 is down")
+        self.puts.append(kw)
+
+
+def _rec(ms: int, **extra: object) -> dict:
+    return lake.client_event_record(ms, name="screen_view", screen="title", mode=None, code=None) | extra
+
+
+def test_s3_sink_writes_one_ndjson_object_per_request_under_the_day() -> None:
+    stub = _S3Stub()
+    sink = lake.S3Sink("lake-bucket", client=stub)
+    day = 1_800_000_000_000  # 2027-01-15 08:00 UTC
+    sink.put_many([_rec(day), _rec(day + 1000)])
+    [put] = stub.puts
+    assert put["Bucket"] == "lake-bucket"
+    assert put["Key"].startswith("events-raw/dt=2027-01-15/") and put["Key"].endswith(".json")
+    lines = put["Body"].decode().splitlines()
+    assert len(lines) == 2 and all(json.loads(x)["kind"] == "client_event" for x in lines)
+    assert put["Body"].endswith(b"\n")
+
+
+def test_s3_sink_splits_a_batch_that_crosses_midnight() -> None:
+    stub = _S3Stub()
+    just_before = 1_800_057_599_000  # 2027-01-15 23:59:59 UTC
+    lake.S3Sink("b", client=stub).put_many([_rec(just_before), _rec(just_before + 2000)])
+    assert sorted(p["Key"].split("/")[1] for p in stub.puts) == ["dt=2027-01-15", "dt=2027-01-16"]
+
+
+def test_s3_sink_keys_are_unique_and_empty_batches_write_nothing() -> None:
+    stub = _S3Stub()
+    sink = lake.S3Sink("b", client=stub)
+    sink.put_many([])
+    sink.put(_rec(1_800_000_000_000))
+    sink.put(_rec(1_800_000_000_000))
+    assert len({p["Key"] for p in stub.puts}) == 2
+
+
+def test_s3_sink_never_raises() -> None:
+    lake.S3Sink("b", client=_S3Stub(fail=True)).put_many([_rec(1_800_000_000_000)])
+
+
+def test_the_stream_wins_over_the_bucket() -> None:
+    both = Settings(lake_stream="s", lake_bucket="b")
+    assert isinstance(lake.build_sink(both), FirehoseSink)
+    assert isinstance(lake.build_sink(Settings(lake_bucket="b")), lake.S3Sink)
+    assert Settings.from_env({"KESSLER_LAKE_BUCKET": "x"}).lake_bucket == "x"
+
+
+def test_client_events_in_one_request_are_one_s3_write(repo, clock, seeds) -> None:
+    from kessler_api.app import create_app
+    from kessler_api.service import Service
+
+    stub = _S3Stub()
+    svc = Service(repo, Settings(), clock=clock, seed_source=seeds, sink=lake.S3Sink("b", client=stub))
+    c = TestClient(create_app(settings=Settings(), service=svc))
+    body = {"schemaVersion": 1, "events": [{"name": "screen_view", "screen": "title"}] * 5}
+    assert c.post("/v1/events", json=body).status_code == 204
+    assert len(stub.puts) == 1 and len(stub.puts[0]["Body"].decode().splitlines()) == 5

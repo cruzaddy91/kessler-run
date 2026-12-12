@@ -37,3 +37,30 @@ def test_the_api_may_only_put_records_on_the_one_stream() -> None:
 def test_the_lake_bucket_is_private_and_encrypted() -> None:
     for needle in ("block_public_policy     = true", 'sse_algorithm = "AES256"', "aws:SecureTransport"):
         assert needle in LAKE_TF
+
+
+def test_both_glue_tables_use_the_one_column_list() -> None:
+    assert LAKE_TF.count("for_each = local.events_columns") == 2
+
+
+def test_the_raw_table_reads_json_from_the_prefix_the_api_writes() -> None:
+    block = LAKE_TF[LAKE_TF.index('resource "aws_glue_catalog_table" "events_raw"') :]
+    block = block[: block.index("# --- Delivery")]
+    assert "org.openx.data.jsonserde.JsonSerDe" in block
+    assert "events-raw/dt=" in block
+    assert lake.S3Sink.PREFIX == "events-raw"
+
+
+def test_firehose_is_off_by_default_so_a_free_plan_account_applies() -> None:
+    variables = (REPO_ROOT / "infra" / "lake" / "variables.tf").read_text()
+    block = variables[variables.index('variable "enable_firehose"') :]
+    assert "default     = false" in block.split("}")[0] + "}"
+    assert "count       = var.enable_firehose ? 1 : 0" in LAKE_TF
+
+
+def test_the_api_may_only_write_the_raw_prefix_of_the_lake_bucket() -> None:
+    block = API_TF[API_TF.index('sid       = "LakeRaw"') :]
+    block = block[: block.index("\n    }")]
+    assert 'actions   = ["s3:PutObject"]' in block
+    assert "/events-raw/*" in block
+    assert "s3:*" not in API_TF and "GetObject" not in API_TF

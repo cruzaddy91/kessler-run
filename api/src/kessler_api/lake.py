@@ -19,6 +19,8 @@ from __future__ import annotations
 import json
 import logging
 import uuid
+from collections.abc import Sequence
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from .config import Settings
@@ -102,11 +104,18 @@ class Sink(Protocol):
         """Deliver one record. Must never raise."""
         ...
 
+    def put_many(self, records: Sequence[Record]) -> None:
+        """Deliver several records from one request. Must never raise."""
+        ...
+
 
 class NullSink:
-    """Used when no stream is configured, which is every local run and every test by default."""
+    """Used when nothing is configured, which is every local run and every test by default."""
 
     def put(self, record: Record) -> None:
+        return None
+
+    def put_many(self, records: Sequence[Record]) -> None:
         return None
 
 
@@ -118,6 +127,9 @@ class ListSink:
 
     def put(self, record: Record) -> None:
         self.records.append(record)
+
+    def put_many(self, records: Sequence[Record]) -> None:
+        self.records.extend(records)
 
 
 class FirehoseSink:
@@ -140,6 +152,10 @@ class FirehoseSink:
             )
         self.client = client
 
+    def put_many(self, records: Sequence[Record]) -> None:
+        for r in records:
+            self.put(r)
+
     def put(self, record: Record) -> None:
         try:
             data = (json.dumps(record, separators=(",", ":")) + "\n").encode()
@@ -148,7 +164,59 @@ class FirehoseSink:
             log.warning("lake put failed", extra={"event": "lake_put_failed", "error": type(e).__name__})
 
 
+class S3Sink:
+    """Writes records straight to S3 as newline-delimited JSON, with no Firehose in between.
+
+    Intent. The interim path for an AWS account whose plan does not include Firehose. One object per
+    call, so a request that reports several events makes one ``PutObject``. Keys are
+    ``events-raw/dt=YYYY-MM-DD/<id>.json`` by the record's own UTC day, the layout the Glue table
+    ``events_raw`` projects. Same records and columns as the Firehose path, so dbt reads either.
+    Every failure is logged as ``lake_put_failed`` and swallowed.
+    """
+
+    PREFIX = "events-raw"
+
+    def __init__(self, bucket: str, client: Any | None = None, region: str = "us-east-1") -> None:
+        self.bucket = bucket
+        if client is None:
+            import boto3
+            from botocore.config import Config
+
+            client = boto3.client(
+                "s3",
+                region_name=region,
+                config=Config(connect_timeout=1, read_timeout=2, retries={"max_attempts": 2, "mode": "standard"}),
+            )
+        self.client = client
+
+    @staticmethod
+    def key(record: Record, object_id: str) -> str:
+        day = datetime.fromtimestamp(record["occurred_ms"] / 1000, UTC).strftime("%Y-%m-%d")
+        return f"{S3Sink.PREFIX}/dt={day}/{object_id}.json"
+
+    def put(self, record: Record) -> None:
+        self.put_many([record])
+
+    def put_many(self, records: Sequence[Record]) -> None:
+        if not records:
+            return
+        try:
+            # One object per UTC day present in the batch, so a partition never holds another day's rows.
+            by_day: dict[str, list[Record]] = {}
+            for r in records:
+                by_day.setdefault(self.key(r, ""), []).append(r)
+            for prefix_key, group in by_day.items():
+                body = "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in group).encode()
+                key = prefix_key.removesuffix(".json") + uuid.uuid4().hex + ".json"
+                self.client.put_object(Bucket=self.bucket, Key=key, Body=body, ContentType="application/x-ndjson")
+        except Exception as e:
+            log.warning("lake put failed", extra={"event": "lake_put_failed", "error": type(e).__name__})
+
+
 def build_sink(settings: Settings) -> Sink:
+    """Firehose when a stream is set (the target path), else S3 when a bucket is set, else nothing."""
     if settings.lake_stream:
         return FirehoseSink(settings.lake_stream, region=settings.region)
+    if settings.lake_bucket:
+        return S3Sink(settings.lake_bucket, region=settings.region)
     return NullSink()
