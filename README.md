@@ -138,7 +138,7 @@ set variables `API_FUNCTION_NAME` (the `function_name` output of `infra/api`) an
 | 1 | Live | Playable single-player game | Fixed-point simulation, fixed-timestep loop in a Web Worker, property tests, golden replays, cross-browser E2E |
 | 2 | Done | Verified leaderboard and ghost races | FastAPI on Lambda, server-side replay verification, DynamoDB, OpenAPI, cross-language contract tests |
 | 3 | 3a live, 3b built | Gameplay analytics (3a telemetry and stats page; 3b the lake, not yet applied) | Event schema versioning, Firehose to a Parquet lake, Glue, Athena, dbt with data tests |
-| 4 | Planned | AI pilot | Gymnasium environment, PPO, MLflow, ONNX in the browser, anomaly detection on submitted runs |
+| 4 | 4a built | AI pilot (4a the Gymnasium environment; 4b training, 4c the browser pilot, 4d anomaly detection next) | Gymnasium environment, PPO, MLflow, ONNX in the browser, anomaly detection on submitted runs |
 | 5 | Planned | Operations | SLOs, alarms, tracing, runbooks, load tests, a staged incident and postmortem |
 | 6 | Planned | Live head-to-head | Authoritative WebSocket server on Fargate, client prediction, interpolation |
 

@@ -2,10 +2,10 @@
 SHELL := /bin/bash
 
 STACKS := infra/bootstrap infra/lake infra/api infra/site
-PY_PACKAGES := sim-py api analytics
+PY_PACKAGES := sim-py api analytics ai
 
 .PHONY: help web-install dev lint-web typecheck test-web build e2e e2e-browsers fixtures \
-	py-sync lint-py fmt-py test-sim test-api openapi bench api-dev lambda-zip \
+	py-sync lint-py fmt-py test-sim test-api test-ai ai-rollout openapi bench api-dev lambda-zip \
 	test-dbt lint-infra fmt-infra deploy smoke smoke-api verify clean
 
 help:
@@ -18,11 +18,13 @@ help:
 	@echo "make e2e          -- Playwright on the production build: Chromium and WebKit, phone and desktop"
 	@echo "make e2e-browsers -- download the Playwright browsers e2e needs (once per machine)"
 	@echo "make fixtures     -- regenerate the golden replays in fixtures/ (only when the rules change)"
-	@echo "make py-sync      -- create the sim-py and api virtual environments from their uv.lock files"
-	@echo "make lint-py      -- ruff lint and format check on sim-py and api"
+	@echo "make py-sync      -- create every Python virtual environment (sim-py, api, analytics, ai) from its uv.lock"
+	@echo "make lint-py      -- ruff lint and format check on sim-py, api, analytics, and ai"
 	@echo "make fmt-py       -- rewrite Python files to ruff format"
 	@echo "make test-sim     -- Python sim tests: golden contract, numerics, Node oracle cross-check"
 	@echo "make test-api     -- API tests on the memory repository and on DynamoDB through moto"
+	@echo "make test-ai      -- AI pilot environment tests, including the replay contract (Phase 4)"
+	@echo "make ai-rollout   -- random-policy rollouts: environment throughput and the baseline score"
 	@echo "make openapi      -- regenerate api/openapi.json from the FastAPI app"
 	@echo "make test-dbt      -- dbt models and tests on sample Parquet (DuckDB); also proves the tests fail on bad data"
 	@echo "make bench        -- replay benchmark that justifies the run-length cap"
@@ -87,6 +89,12 @@ test-sim: py-sync web/node_modules
 test-api: py-sync
 	cd api && uv run --locked pytest -q
 
+test-ai: py-sync
+	cd ai && uv run --locked pytest -q
+
+ai-rollout: py-sync
+	cd ai && uv run --locked python scripts/rollout.py
+
 # dbt on sample Parquet through DuckDB: the models and tests must pass on good data, and the tests must
 # fail on deliberately corrupt data, which proves they can fail.
 test-dbt: py-sync
@@ -125,7 +133,7 @@ smoke:
 smoke-api:
 	scripts/smoke-api.sh "$$(terraform -chdir=infra/site output -raw url)"
 
-verify: lint-web typecheck test-web build lint-py test-sim test-api test-dbt lint-infra
+verify: lint-web typecheck test-web build lint-py test-sim test-api test-ai test-dbt lint-infra
 	@echo "verify OK"
 
 clean:

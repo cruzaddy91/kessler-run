@@ -122,6 +122,26 @@ Work completed, in order:
 | First apply (E15) | 13 of 14 created. The Firehose stream failed with `SubscriptionRequiredException`: the account is on the AWS Free Plan and Firehose is Paid Plan only. Read-only discovery confirmed it (control: Glue works, IAM simulation allows everything) |
 | Interim path | `enable_firehose` switch (default off); API `S3Sink` writes JSON lines to `events-raw/`; Glue table `events_raw`; dbt source table is a variable; Athena-safe timestamp compare; 11 new tests |
 
+## Phase 4a, the AI pilot environment, 2026-12-16
+
+- **Started.** Phase 3 live; Addy approved the Phase 4 plan (4a environment, 4b PPO and MLflow, 4c the
+  browser pilot, 4d anomaly detection) and asked for 4a first.
+- **Type.** Additive. Branch `feat/phase-4a-gym-env`. New `ai/` package with its own uv lock; no change
+  to the simulation, the API, the site, or infrastructure. **Nothing deployed.**
+- **Rollback.** Delete the branch, or remove `ai/` and its Makefile and CI lines.
+- **Goal.** `make verify` green with the new environment tests, and a large-sample replay check.
+
+Work completed, in order:
+
+| Step | Result |
+| --- | --- |
+| Package | `ai/` with gymnasium 1.4.0 and numpy 2.5.5 (both older than the 14-day rule), `kessler-sim` as an editable path dependency |
+| Environment | `KesslerEnv`, registered as `KesslerRun-v0`: `MultiDiscrete([3, 2, 2, 2])`, frame skip 4, 87-value observation, reward score/100 minus 3.0 per death, stops on the game over tick |
+| Observation | Ship-relative, from the integer sine table, nearest 8 by exact integer distance, so Phase 4c can rebuild it in TypeScript |
+| Tests | 22: Gymnasium checker, determinism, replay contract on 5 seeds, game over and truncation ticks, reward identity, bounds over 5,000 decisions, observation geometry |
+| Rollout | 20 random episodes: 26,000 decisions a second on one core, mean score 5,831, 20 of 20 logs replay to the same hash and score |
+| Docs | ADR 0008, `ai/README.md`, README roadmap, CHANGELOG, this entry |
+
 ## Open
 
 - Create the GitHub repo, first push, apply the ruleset, set the four repository variables
