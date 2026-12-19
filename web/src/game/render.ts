@@ -12,18 +12,42 @@ import type { Effects } from './effects.ts'
 import type { GhostView } from './protocol.ts'
 import { outline } from './shapes.ts'
 
-export const COLORS = {
+export const DARK = {
   bg: '#05070d',
+  field: 'rgba(5, 9, 20, 0.55)',
   amber: '#f2a541',
   amberDim: 'rgba(242, 165, 65, 0.16)',
+  flame: '#ffd59a',
   debris: '#b3c2d9',
+  debrisFill: 'rgba(12, 18, 32, 0.85)',
   seam: '#5f6f8a',
   star: '#e8ecf5',
   planet: '#0b1838',
   limb: '#2c5597',
   spark: '#d7e0ee',
   ghost: '#8fd3ff',
-} as const
+  ghostAlpha: 0.42,
+}
+
+export type Palette = typeof DARK
+
+/** The canvas side of the light theme in style.css: dark ink on a pale sky, same hues. */
+export const LIGHT: Palette = {
+  bg: '#f3f5fa',
+  field: 'rgba(255, 255, 255, 0.6)',
+  amber: '#8f4700',
+  amberDim: 'rgba(143, 71, 0, 0.3)',
+  flame: '#c45f00',
+  debris: '#36425a',
+  debrisFill: 'rgba(222, 228, 239, 0.9)',
+  seam: '#6d7a93',
+  star: '#8d99b3',
+  planet: '#c3d6f2',
+  limb: '#3f74bd',
+  spark: '#4a5874',
+  ghost: '#0b5c8f',
+  ghostAlpha: 0.6,
+}
 
 const TAU = Math.PI * 2
 const FONT = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace'
@@ -69,6 +93,7 @@ const mod = (v: number, m: number): number => ((v % m) + m) % m
 export class Renderer {
   private readonly canvas: HTMLCanvasElement
   private readonly ctx: CanvasRenderingContext2D
+  private colors: Palette = DARK
   private layout: Layout = { w: 1, h: 1, dpr: 1, x: 0, y: 0, size: 1 }
 
   constructor(canvas: HTMLCanvasElement) {
@@ -82,6 +107,10 @@ export class Renderer {
     return this.layout
   }
 
+  setTheme(light: boolean): void {
+    this.colors = light ? LIGHT : DARK
+  }
+
   resize(layout: Layout): void {
     this.layout = layout
     this.canvas.width = Math.round(layout.w * layout.dpr)
@@ -92,7 +121,7 @@ export class Renderer {
     const { ctx } = this
     const L = this.layout
     ctx.setTransform(L.dpr, 0, 0, L.dpr, 0, 0)
-    ctx.fillStyle = COLORS.bg
+    ctx.fillStyle = this.colors.bg
     ctx.fillRect(0, 0, L.w, L.h)
     this.drawStars(view)
 
@@ -117,7 +146,7 @@ export class Renderer {
     }
     this.drawSparks(fx, px)
     ctx.globalAlpha = 1
-    if (fx.banner && !view.demo) this.drawBanner(fx)
+    if (fx.banner && !view.demo) this.drawBanner(fx, px)
     ctx.restore()
     this.drawFrame(px)
     ctx.restore()
@@ -131,7 +160,7 @@ export class Renderer {
     for (const s of stars) {
       const y = mod(s.y + view.time * STAR_LAYER_SPEED[s.layer]! * speed, STAR_SPACE)
       ctx.globalAlpha = STAR_LAYER_ALPHA[s.layer]! * (view.reducedMotion ? 0.7 : 1)
-      ctx.fillStyle = COLORS.star
+      ctx.fillStyle = this.colors.star
       ctx.fillRect(s.x * scale, y * scale, s.size, s.size)
     }
     ctx.globalAlpha = 1
@@ -144,19 +173,19 @@ export class Renderer {
     ctx.beginPath()
     ctx.rect(0, 0, FIELD_UNITS, FIELD_UNITS)
     ctx.clip()
-    ctx.fillStyle = 'rgba(5, 9, 20, 0.55)'
+    ctx.fillStyle = this.colors.field
     ctx.fillRect(0, 0, FIELD_UNITS, FIELD_UNITS)
     const cx = FIELD_UNITS / 2
     const cy = FIELD_UNITS + 1500
     const r = 1640
     ctx.beginPath()
     ctx.arc(cx, cy, r, 0, TAU)
-    ctx.fillStyle = COLORS.planet
+    ctx.fillStyle = this.colors.planet
     ctx.globalAlpha = 0.55
     ctx.fill()
     ctx.globalAlpha = 0.18
     ctx.lineWidth = 14 * px
-    ctx.strokeStyle = COLORS.limb
+    ctx.strokeStyle = this.colors.limb
     ctx.beginPath()
     ctx.arc(cx, cy, r + 6 * px, 0, TAU)
     ctx.stroke()
@@ -174,10 +203,10 @@ export class Renderer {
     const { ctx } = this
     const F = FIELD_UNITS
     ctx.lineWidth = px
-    ctx.strokeStyle = COLORS.amberDim
+    ctx.strokeStyle = this.colors.amberDim
     ctx.strokeRect(0, 0, F, F)
     const c = 26 * px + 10
-    ctx.strokeStyle = COLORS.amber
+    ctx.strokeStyle = this.colors.amber
     ctx.globalAlpha = 0.75
     ctx.lineWidth = 1.5 * px
     ctx.beginPath()
@@ -229,16 +258,16 @@ export class Renderer {
           else ctx.lineTo(o.points[i]!, o.points[i + 1]!)
         }
         ctx.closePath()
-        ctx.fillStyle = 'rgba(12, 18, 32, 0.85)'
+        ctx.fillStyle = this.colors.debrisFill
         ctx.fill()
-        ctx.strokeStyle = COLORS.debris
+        ctx.strokeStyle = this.colors.debris
         ctx.stroke()
         ctx.beginPath()
         for (let i = 0; i < o.seams.length; i += 4) {
           ctx.moveTo(o.seams[i]!, o.seams[i + 1]!)
           ctx.lineTo(o.seams[i + 2]!, o.seams[i + 3]!)
         }
-        ctx.strokeStyle = COLORS.seam
+        ctx.strokeStyle = this.colors.seam
         ctx.stroke()
         ctx.restore()
       })
@@ -248,7 +277,7 @@ export class Renderer {
   private drawBullets(view: View, px: number): void {
     const { ctx } = this
     const rest = 1 - view.alpha
-    ctx.strokeStyle = COLORS.amber
+    ctx.strokeStyle = this.colors.amber
     ctx.lineWidth = 2 * px
     ctx.lineCap = 'round'
     ctx.beginPath()
@@ -279,7 +308,7 @@ export class Renderer {
       if (s.lives > 0 && !view.demo) {
         // Mark the respawn point so the player knows where the tug will appear.
         const t = 1 - ship.respawn / 90
-        ctx.strokeStyle = COLORS.amber
+        ctx.strokeStyle = this.colors.amber
         ctx.globalAlpha = 0.25 + 0.35 * t
         ctx.lineWidth = px
         ctx.setLineDash([4 * px, 6 * px])
@@ -293,14 +322,14 @@ export class Renderer {
     }
     let alpha = 1
     if (ship.invuln > 0) alpha = view.reducedMotion ? 0.55 : Math.floor(view.time * 9) % 2 ? 0.3 : 1
-    this.drawTug(view, px, ship, view.prevShipAngle, alpha, COLORS.amber, true)
+    this.drawTug(view, px, ship, view.prevShipAngle, alpha, this.colors.amber, true)
   }
 
   /** The ghost's tug: same outline, pale blue, translucent, no flame flicker or shield ring. */
   private drawGhost(view: View, px: number): void {
     const g = view.ghost
     if (!g || g.phase === PHASE.GAME_OVER || !g.ship.alive) return
-    this.drawTug(view, px, g.ship, g.prevShipAngle, 0.42, COLORS.ghost, false)
+    this.drawTug(view, px, g.ship, g.prevShipAngle, this.colors.ghostAlpha, this.colors.ghost, false)
   }
 
   /** Draw a tug at its interpolated position and angle. */
@@ -354,7 +383,7 @@ export class Renderer {
         ctx.moveTo(-11, -3)
         ctx.lineTo(-17 - flicker * 7, 0)
         ctx.lineTo(-11, 3)
-        ctx.strokeStyle = live ? '#ffd59a' : color
+        ctx.strokeStyle = live ? this.colors.flame : color
         ctx.stroke()
       }
       if (live && ship.shield > 0) {
@@ -377,7 +406,7 @@ export class Renderer {
     ctx.lineWidth = 1.3 * px
     for (const s of fx.sparks) {
       ctx.globalAlpha = Math.max(0, s.life / s.maxLife)
-      ctx.strokeStyle = s.amber ? COLORS.amber : COLORS.spark
+      ctx.strokeStyle = s.amber ? this.colors.amber : this.colors.spark
       const dx = Math.cos(s.angle) * s.len
       const dy = Math.sin(s.angle) * s.len
       ctx.beginPath()
@@ -390,7 +419,7 @@ export class Renderer {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.font = `600 ${Math.max(20, 11 * px)}px ${FONT}`
-    ctx.fillStyle = COLORS.amber
+    ctx.fillStyle = this.colors.amber
     for (const p of fx.popups) {
       ctx.globalAlpha = Math.min(1, (p.life / p.maxLife) * 1.6)
       ctx.fillText(p.text, p.x, p.y)
@@ -399,21 +428,23 @@ export class Renderer {
   }
 
   /** Centered announcement, sized in field units so it scales with the field. */
-  private drawBanner(fx: Effects): void {
+  private drawBanner(fx: Effects, px: number): void {
     const { ctx } = this
     const b = fx.banner!
     const t = b.life / b.maxLife
     // Fade in over the first fifth and out over the last third.
     ctx.globalAlpha = Math.min(1, (1 - t) * 5, t * 3)
-    ctx.fillStyle = COLORS.amber
+    ctx.fillStyle = this.colors.amber
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.font = `600 52px ${FONT}`
     ctx.fillText(b.text, FIELD_UNITS / 2, FIELD_UNITS * 0.38)
     if (b.sub) {
-      ctx.fillStyle = COLORS.debris
-      ctx.font = `24px ${FONT}`
-      ctx.fillText(b.sub, FIELD_UNITS / 2, FIELD_UNITS * 0.38 + 50)
+      ctx.fillStyle = this.colors.debris
+      // At least 13 CSS pixels, so a phone's small field does not shrink it out of reach.
+      const size = Math.max(24, 13 * px)
+      ctx.font = `${size}px ${FONT}`
+      ctx.fillText(b.sub, FIELD_UNITS / 2, FIELD_UNITS * 0.38 + 26 + size)
     }
     ctx.globalAlpha = 1
   }

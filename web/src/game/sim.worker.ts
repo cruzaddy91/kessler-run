@@ -2,8 +2,9 @@
 // newest state to the main thread after every batch of ticks. The main thread never runs a tick.
 
 import { PHASE, type RlePair } from '../sim/index.ts'
+import { flyAi } from '../ai/pilot.ts'
 import type { FromWorker, ToWorker } from './protocol.ts'
-import { Runner, TICK_MS } from './runner.ts'
+import { type Mode, Runner, TICK_MS } from './runner.ts'
 
 /** The title-screen demo starts over on a new seed after a game over or 90 seconds. */
 const DEMO_MAX_TICKS = 90 * 60
@@ -50,7 +51,7 @@ function loop(): void {
   schedule()
 }
 
-function begin(seed: number, mode: 'play' | 'demo', ghost?: RlePair[]): void {
+function begin(seed: number, mode: Mode, ghost?: RlePair[]): void {
   runner = new Runner(seed, mode, ghost)
   paused = false
   last = performance.now()
@@ -92,8 +93,14 @@ function isToWorker(d: unknown): d is ToWorker {
   const m = d as Record<string, unknown>
   switch (m.type) {
     case 'play':
-      return U32(m.seed) && (m.ghost === undefined || isRle(m.ghost))
+      return (
+        U32(m.seed) &&
+        (m.ghost === undefined || isRle(m.ghost)) &&
+        (m.aiGhost === undefined || typeof m.aiGhost === 'boolean') &&
+        !(m.aiGhost && m.ghost !== undefined)
+      )
     case 'demo':
+    case 'watch':
       return U32(m.seed)
     case 'input':
       return U32(m.held)
@@ -112,10 +119,19 @@ self.onmessage = (e: MessageEvent<unknown>) => {
   const msg = e.data
   switch (msg.type) {
     case 'play':
-      begin(msg.seed, 'play', msg.ghost)
+      if (msg.aiGhost) {
+        const ai = flyAi(msg.seed)
+        post({ type: 'ai-ghost', score: ai.score, wave: ai.wave, ticks: ai.ticks })
+        begin(msg.seed, 'play', ai.inputs)
+      } else {
+        begin(msg.seed, 'play', msg.ghost)
+      }
       break
     case 'demo':
       begin(msg.seed, 'demo')
+      break
+    case 'watch':
+      begin(msg.seed, 'watch')
       break
     case 'input':
       runner?.setHeld(msg.held)

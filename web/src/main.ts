@@ -34,11 +34,19 @@ import { TICK_MS } from './game/runner.ts'
 
 type Screen = 'title' | 'playing' | 'paused' | 'over' | 'board' | 'stats'
 
-/** What the current game counts for. Ranked games use a server seed; races replay a ghost's seed. */
+/** The AI's own result in Race the AI, flown up front in the worker; null until the worker says. */
+type AiResult = { score: number; wave: number; ticks: number }
+
+/**
+ * What the current game counts for. Ranked games use a server seed; races replay a ghost's seed.
+ * AI games (ADR 0010) are never ranked: watching the AI submits nothing, and racing it is practice.
+ */
 type Game =
   | { kind: 'ranked'; session: Session }
   | { kind: 'race'; session: Session; ghost: Ghost }
   | { kind: 'unranked'; reason: 'custom-seed' | 'offline' }
+  | { kind: 'watch' }
+  | { kind: 'ai-race'; ai: AiResult | null }
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id)
@@ -66,6 +74,8 @@ const ui = {
   mute: $('btn-mute'),
   pause: $('btn-pause'),
   ghostScore: $('ghost-score'),
+  ghostLabel: $('ghost-label'),
+  quit: $<HTMLButtonElement>('btn-quit'),
   overKicker: $('over-kicker'),
   raceResult: $('race-result'),
   submitForm: $<HTMLFormElement>('submit-form'),
@@ -91,6 +101,11 @@ const worker = new Worker(new URL('./game/sim.worker.ts', import.meta.url), { ty
 const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 const coarseQuery = window.matchMedia('(pointer: coarse)')
 
+// The page colors switch in CSS; the canvas has to be told. Follows the device setting live.
+const lightQuery = window.matchMedia('(prefers-color-scheme: light)')
+renderer.setTheme(lightQuery.matches)
+lightQuery.addEventListener('change', () => renderer.setTheme(lightQuery.matches))
+
 let screen: Screen = 'title'
 let latest: State | null = null
 let prevShipAngle = 0
@@ -100,6 +115,7 @@ let lastSubmit: RunResult | null = null
 let ghost: GhostView | null = null
 let game: Game = { kind: 'unranked', reason: 'offline' }
 let boardFrom: 'title' | 'over' = 'title'
+const DEMO_SEED = 20261210
 const BEST_KEY = 'kessler-run:best'
 const NAME_KEY = 'kessler-run:name'
 
@@ -216,21 +232,51 @@ async function start(race?: { session: Session; ghost: Ghost }): Promise<void> {
       game = session ? { kind: 'ranked', session } : { kind: 'unranked', reason: 'offline' }
       seed = session ? session.seed : localSeed()
     }
-    effects.clear()
-    latest = null
-    ghost = null
-    input.releaseAll()
-    send(game.kind === 'race' ? { type: 'play', seed, ghost: game.ghost.inputs } : { type: 'play', seed })
-    document.body.classList.toggle('race', game.kind === 'race')
+    beginGame(game.kind === 'race' ? { type: 'play', seed, ghost: game.ghost.inputs } : { type: 'play', seed })
     api.track({ name: 'run_start', mode: game.kind === 'race' ? 'race' : 'solo' })
-    setScreen('playing')
-    // A button that started the game keeps focus otherwise, and Space would click it again.
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-    // The next game's session, fetched while this one is played.
-    prefetchSession()
   } finally {
     starting = false
   }
+}
+
+/** Watch the AI fly, or race it. Local seed (or ?seed=), no session: neither is ever ranked. */
+function startAi(kind: 'watch' | 'ai-race'): void {
+  if (starting) return
+  sound.unlock()
+  sound.resume()
+  const seed = customSeed() ?? localSeed()
+  game = kind === 'watch' ? { kind: 'watch' } : { kind: 'ai-race', ai: null }
+  beginGame(kind === 'watch' ? { type: 'watch', seed } : { type: 'play', seed, aiGhost: true })
+}
+
+function beginGame(msg: ToWorker): void {
+  effects.clear()
+  latest = null
+  ghost = null
+  shown.ghost = -1
+  input.releaseAll()
+  send(msg)
+  document.body.classList.toggle('race', game.kind === 'race' || game.kind === 'ai-race')
+  document.body.classList.toggle('watch', game.kind === 'watch')
+  ui.ghostLabel.textContent = game.kind === 'ai-race' ? 'AI' : 'Ghost'
+  ui.quit.hidden = game.kind !== 'watch'
+  setScreen('playing')
+  // A button that started the game keeps focus otherwise, and Space would click it again.
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  // The next game's session, fetched while this one is played.
+  prefetchSession()
+}
+
+/** Leave a watched AI game for the title screen, where the demo flies again. */
+function quitToTitle(): void {
+  game = { kind: 'unranked', reason: 'offline' }
+  document.body.classList.remove('race', 'watch')
+  ui.quit.hidden = true
+  sound.setEngine(false)
+  latest = null
+  ghost = null
+  send({ type: 'demo', seed: DEMO_SEED })
+  setScreen('title')
 }
 
 function togglePause(): void {
@@ -392,7 +438,8 @@ function setStatus(el: HTMLElement, text: string, tone: '' | 'ok' | 'error' = ''
 function showGameOver(run: RunRecord): void {
   lastRun = run
   lastSubmit = null
-  const isBest = run.score > best
+  // The AI's score is not the player's, so a watched game never touches the saved best.
+  const isBest = game.kind !== 'watch' && run.score > best
   if (isBest) {
     best = run.score
     writeBest(best)
@@ -403,8 +450,21 @@ function showGameOver(run: RunRecord): void {
   ui.best.textContent = best.toLocaleString('en-US')
   ui.newBest.hidden = !isBest || run.score === 0
 
-  ui.overKicker.textContent = game.kind === 'race' ? 'Ghost race' : 'Game over'
-  ui.raceResult.hidden = game.kind !== 'race'
+  ui.overKicker.textContent =
+    game.kind === 'race' ? 'Ghost race' : game.kind === 'ai-race' ? 'Race the AI' : game.kind === 'watch' ? 'AI pilot' : 'Game over'
+  ui.raceResult.hidden = game.kind !== 'race' && !(game.kind === 'ai-race' && game.ai)
+  if (game.kind === 'ai-race' && game.ai) {
+    // The AI's whole game was flown up front, so this is its final score, not the HUD's score at the
+    // tick the player's game ended. Saying so keeps the two numbers from looking contradictory.
+    const ai = game.ai.score.toLocaleString('en-US')
+    const diff = run.score - game.ai.score
+    ui.raceResult.textContent =
+      diff > 0
+        ? `The AI finished on ${ai}. You win by ${diff.toLocaleString('en-US')}`
+        : diff < 0
+          ? `The AI finished on ${ai} and wins by ${(-diff).toLocaleString('en-US')}`
+          : `Dead heat with the AI at ${ai}`
+  }
   if (game.kind === 'race') {
     const g = game.ghost
     const diff = run.score - g.score
@@ -417,7 +477,10 @@ function showGameOver(run: RunRecord): void {
   }
 
   ui.submitBtn.disabled = false
-  if (game.kind === 'unranked') {
+  if (game.kind === 'watch' || game.kind === 'ai-race') {
+    ui.submitForm.hidden = true
+    setStatus(ui.submitStatus, game.kind === 'watch' ? 'AI runs are never ranked.' : 'Races against the AI are practice, not ranked.')
+  } else if (game.kind === 'unranked') {
     ui.submitForm.hidden = true
     setStatus(
       ui.submitStatus,
@@ -439,7 +502,8 @@ let submitting = false
 
 async function submitRun(): Promise<void> {
   const run = lastRun
-  if (!run || game.kind === 'unranked' || submitting || lastSubmit) return
+  // Only games with a server session can be submitted; AI games never are (ADR 0010).
+  if (!run || (game.kind !== 'ranked' && game.kind !== 'race') || submitting || lastSubmit) return
   const name = cleanName(ui.nameInput.value)
   if (!name) {
     setStatus(ui.submitStatus, 'Use 1 to 16 letters, digits, spaces, or . _ ! ? -', 'error')
@@ -541,7 +605,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg'
 function drawBars(svg: SVGSVGElement, points: { label: string; value: number }[], every: number): void {
   const W = 300
   const H = 80
-  const base = H - 12
+  const base = H - 14
   const top = 8
   const max = Math.max(1, ...points.map((p) => p.value))
   const slot = W / Math.max(1, points.length)
@@ -656,15 +720,20 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     if (screen === 'playing' || screen === 'paused') showGameOver(msg.run)
     return
   }
-  // Ignore stale demo frames that arrive after a game has started, and the reverse.
+  if (msg.type === 'ai-ghost') {
+    if (game.kind === 'ai-race') game.ai = { score: msg.score, wave: msg.wave, ticks: msg.ticks }
+    return
+  }
+  // Ignore stale demo frames that arrive after a game has started, and the reverse. A watched AI
+  // game draws like a played one.
   const wantPlay = !demoVisible()
-  if ((msg.mode === 'play') !== wantPlay) return
+  if ((msg.mode !== 'demo') !== wantPlay) return
   latest = msg.state
   prevShipAngle = msg.prevShipAngle
   ghost = msg.ghost
   receivedAt = performance.now()
-  onEvents(msg.events, msg.mode === 'play' && screen === 'playing')
-  if (msg.mode === 'play') {
+  onEvents(msg.events, msg.mode !== 'demo' && screen === 'playing')
+  if (msg.mode !== 'demo') {
     updateHud(msg.state, msg.ghost)
     sound.setEngine(screen === 'playing' && msg.state.ship.thrusting === 1)
   }
@@ -729,6 +798,9 @@ function frame(now: number): void {
 $('btn-start').addEventListener('click', () => void start())
 $('btn-again').addEventListener('click', () => void start())
 $('btn-resume').addEventListener('click', resume)
+$('btn-watch').addEventListener('click', () => startAi('watch'))
+$('btn-race-ai').addEventListener('click', () => startAi('ai-race'))
+ui.quit.addEventListener('click', quitToTitle)
 $('btn-board-title').addEventListener('click', () => void openBoard())
 $('btn-board-over').addEventListener('click', () => void openBoard())
 $('btn-board-back').addEventListener('click', closeBoard)
@@ -774,6 +846,6 @@ Object.defineProperty(window, 'kessler', { value: Object.freeze(debug) })
 ui.best.textContent = best.toLocaleString('en-US')
 setScreen('title')
 layout()
-send({ type: 'demo', seed: 20261210 })
+send({ type: 'demo', seed: DEMO_SEED })
 requestAnimationFrame(frame)
 prefetchSession()

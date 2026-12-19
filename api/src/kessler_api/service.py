@@ -100,6 +100,9 @@ class Service:
 
     def submit_run(self, body: RunSubmit) -> tuple[RunOut, bool]:
         """Verify and store a run. Returns the result and whether it was newly created."""
+        # AI pilot runs are never ranked or stored (ADR 0010). Refused before any lookup or replay.
+        if body.pilot == "ai":
+            raise ApiError(403, "ai_run_refused", "Runs flown by the AI pilot are never ranked.")
         now = int(self.clock())
         session = self.repo.get_session(body.session_id)
         if session is None:

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decodeRle, hashHex, INPUT, replay } from '../sim/index.ts'
+import { AI_MAX_TICKS, flyAi } from '../ai/pilot.ts'
 import { MAX_CATCH_UP, Runner, TICK_MS } from './runner.ts'
 
 describe('Runner fixed timestep', () => {
@@ -94,5 +95,33 @@ describe('Runner fixed timestep', () => {
     expect(new Runner(1, 'play').ghostView()).toBeNull()
     expect(new Runner(1, 'demo', [[0, 10]]).ghostView()).toBeNull()
     expect(new Runner(1, 'play', []).ghostView()).toBeNull()
+  })
+})
+
+describe('Runner with the AI pilot (ADR 0010)', () => {
+  it('watch mode flies the AI, ignores held keys, and reports a run that replays', () => {
+    const r = new Runner(10_000, 'watch')
+    r.setHeld(INPUT.LEFT | INPUT.THRUST)
+    let over = null
+    for (let i = 0; i < 80_000 && !over; i++) over = r.advance(TICK_MS * MAX_CATCH_UP).over
+    expect(over).not.toBeNull()
+    const run = over!
+    // Same seed, same model: the browser AI flies exactly the run flyAi records.
+    const flown = flyAi(10_000)
+    expect(run.inputs).toEqual(flown.inputs)
+    expect(run.score).toBe(flown.score)
+    const rep = replay(run.seed, decodeRle(run.inputs))
+    expect(hashHex(rep.finalHash)).toBe(run.finalHash)
+  })
+
+  it('flies a whole AI game up front fast enough for Race the AI', () => {
+    const t0 = performance.now()
+    const ai = flyAi(10_001)
+    const ms = performance.now() - t0
+    expect(ai.ticks).toBeGreaterThan(1000)
+    expect(ai.ticks).toBeLessThanOrEqual(AI_MAX_TICKS)
+    expect(ms).toBeLessThan(2000)
+    // Recorded as an ordinary ghost: it replays to the score the race result compares against.
+    expect(replay(10_001, decodeRle(ai.inputs)).score).toBe(ai.score)
   })
 })

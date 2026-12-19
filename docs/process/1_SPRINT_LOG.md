@@ -166,6 +166,28 @@ Work completed, in order:
 | CI | `make test-ai-train`: 2,048-step smoke run through train, export, parity, evaluation, and MLflow, plus the model test |
 | Docs | ADR 0009, model card, `ai/README.md`, README roadmap, CHANGELOG, this entry |
 
+## Phase 4c, the AI pilot in the browser, 2026-12-19
+
+- **Started.** Phase 4b merged (b2ebc5f); Addy chose the TypeScript forward pass over ONNX Runtime Web.
+- **Type.** Additive. Branch `feat/phase-4c-browser-pilot`. New `web/src/ai/`, two title screen
+  buttons, and one optional API field. No change to the simulation, infrastructure, or the CSP.
+- **Rollback.** Revert the squash commit; the site and the API redeploy from main.
+- **Goal.** The browser flies exactly the run Python flies, and AI games never reach the leaderboard.
+
+Work completed, in order:
+
+| Step | Result |
+| --- | --- |
+| Export | `ai/scripts/export_web.py` writes the web weights (56 KB) and a contract fixture from `pilot-v1.onnx`; `--check` fails when either is stale |
+| Port | `observe.ts`, `model.ts`, `pilot.ts`: observations match bit for bit, logits within 1e-4, and the same input log, hash, and score on 3 fields of 2,400 ticks |
+| Watch the AI | A worker mode that ignores input, shows "Pilot AI", and never touches the saved best |
+| Race the AI | The AI's game is flown up front and raced as a recorded ghost, so its final score is known |
+| API | Optional `pilot` field; `"ai"` is refused with 403 `ai_run_refused` |
+| Found in proofs | The race result seemed to contradict the HUD score, so it now names the AI's final score |
+| Light theme | Addy asked for one. It follows the device setting, on the page and the canvas. Every word measures at least 4.5 to 1 in both themes, and the smallest text went from 7 or 8 pixels to 11 |
+| Tests for it | `e2e/theme.spec.ts` measures contrast and size on eight screens; `palette.test.ts` checks the words drawn on the canvas; a new end-to-end test plays Watch the AI to its end screen |
+| Docs | ADR 0010, `ai/README.md`, README roadmap, CHANGELOG, this entry |
+
 ## Open
 
 - Create the GitHub repo, first push, apply the ruleset, set the four repository variables

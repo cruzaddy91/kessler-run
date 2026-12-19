@@ -57,6 +57,13 @@ All notable changes to this project are recorded here. The format follows
   projection and an Athena workgroup that caps scans). A dbt project in `analytics/` models them,
   tested on DuckDB with `make test-dbt`. ADR 0007. Firehose is optional (`enable_firehose`), because it needs a Paid Plan account; until then the API writes JSON lines straight to S3 and Athena reads `events_raw`.
 
+- Phase 4c, the AI pilot in the browser. Watch the AI and Race the AI on the title screen. The
+  trained policy runs as a small TypeScript forward pass in the simulation worker (no ONNX Runtime
+  Web, no CSP change), from weights exported out of `pilot-v1.onnx`. A contract fixture proves the
+  TypeScript observation matches Python bit for bit and the browser flies the same input log. AI
+  games are never submitted, and the API refuses a run flagged `pilot: "ai"`. ADR 0010.
+- A light theme that follows the device setting, on the page and the game canvas. Every word measures at
+  least 4.5 to 1 against its background and at least 11 pixels tall in both themes, checked in CI.
 - Phase 4b, the trained AI pilot. PPO (Stable-Baselines3, PyTorch CPU) trains from one YAML config
   and logs every run to MLflow (local SQLite). The actor ships as `ai/models/pilot-v1.onnx` (49 KB,
   opset 18, SHA-256 recorded) after a PyTorch versus ONNX Runtime parity check. On 100 fixed seeds it

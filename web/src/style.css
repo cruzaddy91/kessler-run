@@ -8,10 +8,37 @@
   --accent-dim: rgba(242, 165, 65, 0.28);
   --ghost: #8fd3ff;
   --danger: #ff9b8a;
+  --highlight: #ffd59a;
+  --field-input: rgba(5, 7, 13, 0.8);
+  --pad: rgba(8, 12, 24, 0.55);
+  --row-line: rgba(242, 165, 65, 0.1);
+  --ghost-line: rgba(143, 211, 255, 0.45);
   --hud-h: 52px;
   --pads-h: 0px;
   --font: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   color-scheme: dark;
+}
+
+/* Light theme, from the device setting. Same hues, darkened until every text color clears 4.5 to 1 on
+   the page and on the cards (e2e/theme.spec.ts measures it). The canvas palette is in render.ts. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f3f5fa;
+    --panel: rgba(255, 255, 255, 0.93);
+    --fg: #141a28;
+    --muted: #525b70;
+    --steel: #36425a;
+    --accent: #8f4700;
+    --accent-dim: rgba(143, 71, 0, 0.4);
+    --ghost: #0b5c8f;
+    --danger: #a32a17;
+    --highlight: #7a3c00;
+    --field-input: #ffffff;
+    --pad: rgba(255, 255, 255, 0.8);
+    --row-line: rgba(143, 71, 0, 0.18);
+    --ghost-line: rgba(11, 92, 143, 0.5);
+    color-scheme: light;
+  }
 }
 
 * {
@@ -93,8 +120,8 @@ kbd {
 }
 
 .hud-label {
-  font-size: 10px;
-  letter-spacing: 0.18em;
+  font-size: 11px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -141,7 +168,7 @@ kbd {
 }
 
 .meter.is-active .meter-fill {
-  background: #ffd59a;
+  background: var(--highlight);
 }
 
 .hud-buttons {
@@ -196,6 +223,19 @@ body[data-screen='over'] #btn-pause,
 body[data-screen='board'] #btn-pause,
 body[data-screen='stats'] #btn-pause {
   display: none;
+}
+
+/* The AI pilot label shows only while watching the AI fly; the touch pads hide, since nobody steers. */
+.hud-ai {
+  display: none;
+}
+
+body.watch .hud-ai {
+  display: flex;
+}
+
+body.watch .pads {
+  visibility: hidden;
 }
 
 /* The ghost's score shows only during a ghost race, in the ghost's pale blue. */
@@ -358,10 +398,21 @@ h2 {
   font-size: 12px;
   letter-spacing: 0.3em;
   text-transform: uppercase;
-  color: #ffd59a;
+  color: var(--highlight);
 }
 
 /* --- Leaderboard, name prompt, ghost race -------------------------------------------------- */
+
+.link-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 8px;
+}
+
+.link-row .link-btn {
+  margin: 12px 0 0;
+}
 
 .link-btn {
   margin: 12px auto 0;
@@ -416,7 +467,7 @@ h2 {
   min-width: 0;
   min-height: 44px;
   padding: 8px 10px;
-  background: rgba(5, 7, 13, 0.8);
+  background: var(--field-input);
   border: 1px solid var(--accent-dim);
   border-radius: 3px;
   color: var(--fg);
@@ -491,7 +542,7 @@ h2 {
   align-items: center;
   gap: 10px;
   padding: 6px 0;
-  border-bottom: 1px solid rgba(242, 165, 65, 0.1);
+  border-bottom: 1px solid var(--row-line);
   font-size: 0.9rem;
 }
 
@@ -526,7 +577,7 @@ h2 {
   min-height: 36px;
   padding: 4px 10px;
   background: transparent;
-  border: 1px solid rgba(143, 211, 255, 0.45);
+  border: 1px solid var(--ghost-line);
   border-radius: 3px;
   color: var(--ghost);
   font-size: 0.72rem;
@@ -600,12 +651,12 @@ body.touch .touch-hint {
   display: grid;
   place-items: center;
   padding: 0;
-  background: rgba(8, 12, 24, 0.55);
+  background: var(--pad);
   border: 1.5px solid var(--accent-dim);
   border-radius: 50%;
   color: var(--accent);
-  font-size: 10px;
-  letter-spacing: 0.1em;
+  font-size: 11px;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   touch-action: none;
 }
@@ -629,7 +680,7 @@ body.touch .touch-hint {
 .pad-small {
   width: 52px;
   height: 52px;
-  font-size: 8px;
+  letter-spacing: 0.02em;
 }
 
 /* Landscape phones: pads sit in the side margins beside the square field. */
@@ -728,6 +779,7 @@ body.touch .touch-hint {
   display: block;
   width: 100%;
   height: auto;
+  overflow: visible;
 }
 
 .chart .bar {
@@ -741,6 +793,7 @@ body.touch .touch-hint {
 
 .chart text {
   fill: var(--steel);
-  font-size: 7px;
+  /* View box units. The chart is 300 units wide, so this is about 11 CSS pixels on a phone. */
+  font-size: 10.5px;
   font-family: inherit;
 }

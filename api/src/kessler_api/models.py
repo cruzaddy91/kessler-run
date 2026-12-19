@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
@@ -60,6 +60,10 @@ class RunSubmit(_Strict):
         min_length=1,
         max_length=DEFAULT_MAX_TICKS,
         description="Run-length encoded input, [bits, count] pairs, in the golden fixture format.",
+    )
+    pilot: Literal["human", "ai"] = Field(
+        default="human",
+        description="Who flew the run. The client marks AI pilot runs, and the server refuses them (ADR 0010).",
     )
 
     @field_validator("name")
