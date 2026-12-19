@@ -1,9 +1,11 @@
 # kessler-ai
 
-The Kessler Run AI pilot (Phase 4). Today it holds `KesslerEnv`, a [Gymnasium](https://gymnasium.farama.org)
-environment over the deterministic simulation in [`sim-py`](../sim-py). Training (4b), the pilot in
-the browser (4c), and anomaly detection on submitted runs (4d) build on it. Why it is shaped this way:
-[ADR 0008](../docs/adr/0008-ai-pilot-environment.md).
+The Kessler Run AI pilot (Phase 4). It holds `KesslerEnv`, a [Gymnasium](https://gymnasium.farama.org)
+environment over the deterministic simulation in [`sim-py`](../sim-py) (4a), and the Proximal Policy
+Optimization (PPO) training that turns it into a pilot, tracked in MLflow and shipped as ONNX (4b).
+The pilot in the browser (4c) and anomaly detection on submitted runs (4d) build on both. Why it is
+shaped this way: [ADR 0008](../docs/adr/0008-ai-pilot-environment.md) and
+[ADR 0009](../docs/adr/0009-ppo-training-mlflow-onnx.md).
 
 ## Use
 
@@ -37,9 +39,33 @@ uv run python scripts/rollout.py    # or `make ai-rollout`: throughput and the r
 | :-- | :-- |
 | `test_env.py` | Gymnasium's own checker passes; seeds reproduce; every input log replays to the same hash and score; game over and truncation land on the right tick; reward matches score and deaths |
 | `test_observe.py` | Ship-relative geometry; nearest first, across the wrap; empty slots are zero; only 8 pieces kept |
+| `test_pilot.py` | The Python scripted pilot regenerates both golden pilot replays bit for bit |
+| `test_train_smoke.py` | 2,048 PPO steps, ONNX export, parity with PyTorch, evaluation, MLflow run (train group only) |
 
 | Measure (M3 Pro, one core, Python 3.12.11) | Value |
 | :-- | --: |
 | Decisions per second | about 26,000 |
 | Ticks per second | about 105,000 |
 | Random policy, mean score over 20 episodes | 5,831 |
+
+## Training
+
+```bash
+uv sync --locked --group train      # PyTorch (CPU), Stable-Baselines3, MLflow, ONNX, ONNX Runtime
+uv run --group train python -m kessler_ai.train --config configs/ppo.yaml   # or `make ai-train`
+uv run --group train python -m kessler_ai.evaluate --model out/ppo-v1/pilot.onnx
+uv run --group train mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db
+```
+
+A run writes `out/<run_name>/` (gitignored): `model.zip`, `pilot.onnx`, `eval.json`, `summary.json`,
+and the config. The same files, every config value, and the per-iteration curves go into the MLflow
+run in `mlruns/` (gitignored). The shipped model, its SHA-256, and its card are in
+[`models/`](models/).
+
+| Module | Job |
+| :-- | :-- |
+| `pilot.py` | The scripted pilot from `web/src/sim/pilot.ts`, integer for integer: the baseline to beat |
+| `train.py` | PPO on 8 environments from one YAML config, logged to MLflow |
+| `export.py` | Actor only to ONNX (opset 18), then PyTorch versus ONNX Runtime parity on real play |
+| `evaluate.py` | 100 fixed seeds to 72,000 ticks: random, scripted, and trained pilot, side by side |
+| `policy.py` | Loads the ONNX file and turns an observation into an action, the way 4c will |

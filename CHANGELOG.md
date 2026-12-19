@@ -57,6 +57,12 @@ All notable changes to this project are recorded here. The format follows
   projection and an Athena workgroup that caps scans). A dbt project in `analytics/` models them,
   tested on DuckDB with `make test-dbt`. ADR 0007. Firehose is optional (`enable_firehose`), because it needs a Paid Plan account; until then the API writes JSON lines straight to S3 and Athena reads `events_raw`.
 
+- Phase 4b, the trained AI pilot. PPO (Stable-Baselines3, PyTorch CPU) trains from one YAML config
+  and logs every run to MLflow (local SQLite). The actor ships as `ai/models/pilot-v1.onnx` (49 KB,
+  opset 18, SHA-256 recorded) after a PyTorch versus ONNX Runtime parity check. On 100 fixed seeds it
+  averages 47,395 points against 5,863 for random play and 33,561 for the scripted pilot, which is
+  now ported to Python and proven identical on the golden replays. Model card, ADR 0009,
+  `make test-ai-train`, `make ai-train`, `make ai-eval`, and a CI smoke run.
 - Phase 4a, the AI pilot's training environment. `ai/` (`kessler_ai`) is a Gymnasium environment,
   `KesslerRun-v0`, over the same simulation the API verifies with: a 4-part action held for 4 ticks,
   an 87-value ship-relative observation, and a score-based reward. Every input log it produces

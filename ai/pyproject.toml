@@ -16,6 +16,25 @@ dev = [
   "pytest==9.2.0",
   "ruff==0.17.6",
 ]
+train = [
+  "mlflow==3.18.0",
+  "onnx==1.23.2",
+  "onnxruntime==1.32.0",
+  "onnxscript==0.7.2",
+  "pyyaml==6.0.4",
+  "stable-baselines3==2.9.2",
+  "torch==2.15.0",
+]
+
+# Torch from PyPI on Linux pulls the CUDA build (gigabytes); CI only needs the CPU wheels.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+kessler-sim = { path = "../sim-py", editable = true }
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [build-system]
 requires = ["uv_build>=0.11.8,<0.12"]
@@ -24,9 +43,6 @@ build-backend = "uv_build"
 [tool.uv]
 # Every resolved version must be at least 14 days old (repo supply chain rule, see SECURITY.md).
 exclude-newer = "2026-11-26T00:00:00Z"
-
-[tool.uv.sources]
-kessler-sim = { path = "../sim-py", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
