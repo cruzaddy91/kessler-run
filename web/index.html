@@ -4,7 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Kessler Run, an original space shooter built end to end. Clear the debris before it multiplies." />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f5fa" />
     <meta name="theme-color" content="#05070d" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Kessler Run</title>
@@ -26,8 +27,12 @@
           <span class="hud-label">Tugs</span>
           <span class="hud-lives" id="lives" aria-label="3 tugs left"></span>
         </div>
+        <div class="hud-cell hud-ai">
+          <span class="hud-label">Pilot</span>
+          <span class="hud-value">AI</span>
+        </div>
         <div class="hud-cell hud-ghost" id="hud-ghost">
-          <span class="hud-label">Ghost</span>
+          <span class="hud-label" id="ghost-label">Ghost</span>
           <span class="hud-value" id="ghost-score">0</span>
         </div>
         <div class="hud-cell hud-shield">
@@ -56,6 +61,10 @@
           <h1 id="title-heading">Kessler Run</h1>
           <p class="lede">Every collision up here makes more debris. Fly the salvage tug and clear the field before it buries the orbit.</p>
           <button class="cta" id="btn-start" type="button">Launch</button>
+          <div class="link-row">
+            <button class="link-btn" id="btn-watch" type="button">Watch the AI</button>
+            <button class="link-btn" id="btn-race-ai" type="button">Race the AI</button>
+          </div>
           <button class="link-btn" id="btn-board-title" type="button">Leaderboard</button>
           <button class="link-btn" id="btn-stats-title" type="button">Stats</button>
           <dl class="keys">
@@ -75,6 +84,7 @@
         <div class="card card-small">
           <h2 id="paused-heading">Paused</h2>
           <button class="cta" id="btn-resume" type="button">Resume</button>
+          <button class="link-btn" id="btn-quit" type="button" hidden>Title screen</button>
           <p class="hint">Press <kbd>P</kbd> to resume</p>
         </div>
       </section>

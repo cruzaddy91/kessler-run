@@ -24,9 +24,14 @@ export type GhostView = {
 }
 
 export type ToWorker =
-  /** Start a game. `ghost` is another run's input log on the same seed, replayed alongside. */
-  | { type: 'play'; seed: number; ghost?: RlePair[] }
+  /**
+   * Start a game. `ghost` is another run's input log on the same seed, replayed alongside; `aiGhost`
+   * instead flies the trained AI pilot alongside on the same seed (Race the AI).
+   */
+  | { type: 'play'; seed: number; ghost?: RlePair[]; aiGhost?: boolean }
   | { type: 'demo'; seed: number }
+  /** The trained AI pilot flies a full game while the player watches (Watch the AI). */
+  | { type: 'watch'; seed: number }
   | { type: 'input'; held: number }
   /** Bits to hold for at least one tick, so a tap shorter than a tick is never lost. */
   | { type: 'pulse'; bits: number }
@@ -36,7 +41,7 @@ export type ToWorker =
 export type FromWorker =
   | {
       type: 'frame'
-      mode: 'play' | 'demo'
+      mode: 'play' | 'demo' | 'watch'
       state: State
       /** Ship angle one tick earlier, for interpolating rotation. */
       prevShipAngle: number
@@ -45,3 +50,5 @@ export type FromWorker =
       ghost: GhostView | null
     }
   | { type: 'over'; run: RunRecord }
+  /** Race the AI: the AI's game, flown up front in the worker, is the ghost; this is its result. */
+  | { type: 'ai-ghost'; score: number; wave: number; ticks: number }

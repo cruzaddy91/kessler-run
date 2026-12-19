@@ -7,10 +7,13 @@ rest are left out, which keeps the vector small and its length fixed.
 
 Every number starts as a simulation integer and is turned into a float in one fixed order (integer
 sine table, float64 products, then rounding to float32), so the TypeScript twin in Phase 4c can
-reproduce the vector exactly. That is why the sim's own sine table is used instead of math.cos.
+reproduce the vector exactly. That is why the sim's own sine table is used instead of math.cos, and
+why distance uses math.sqrt (correctly rounded, like JavaScript's Math.sqrt) rather than ** 0.5.
 """
 
 from __future__ import annotations
+
+import math
 
 import numpy as np
 from kessler_sim.fixed import HALF_FIELD, ONE, fx, wrap_delta
@@ -87,7 +90,7 @@ def observe(s: State) -> np.ndarray:
             1.0,
             (dx * c + dy * n) / POS_SCALE,
             (-dx * n + dy * c) / POS_SCALE,
-            dist2**0.5 / DIST_SCALE,
+            math.sqrt(dist2) / DIST_SCALE,
             (rvx * c + rvy * n) / VEL_SCALE,
             (-rvx * n + rvy * c) / VEL_SCALE,
             float(d.size == 0),
