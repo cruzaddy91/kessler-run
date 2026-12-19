@@ -67,6 +67,7 @@ locals {
     { name = "fire_ticks", type = "int" },
     { name = "turn_ticks", type = "int" },
     { name = "replay_ms", type = "double" },
+    { name = "bot_score", type = "int" },
   ]
 }
 

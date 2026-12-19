@@ -19,6 +19,7 @@
     { "name": "thrust_ticks", "type": "int", "note": "run_verified only." },
     { "name": "fire_ticks", "type": "int", "note": "run_verified only." },
     { "name": "turn_ticks", "type": "int", "note": "run_verified only." },
-    { "name": "replay_ms", "type": "double", "note": "run_verified only. Server replay time." }
+    { "name": "replay_ms", "type": "double", "note": "run_verified only. Server replay time." },
+    { "name": "bot_score", "type": "int", "note": "run_verified only. 0 to 100, how much the input log looks like a program (ADR 0011). Null when it was not judged. Added in Phase 4d; older rows read as null." }
   ]
 }

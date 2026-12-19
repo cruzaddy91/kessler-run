@@ -57,6 +57,11 @@ All notable changes to this project are recorded here. The format follows
   projection and an Athena workgroup that caps scans). A dbt project in `analytics/` models them,
   tested on DuckDB with `make test-dbt`. ADR 0007. Firehose is optional (`enable_firehose`), because it needs a Paid Plan account; until then the API writes JSON lines straight to S3 and Athena reads `events_raw`.
 
+- Phase 4d, a bot score on submitted runs. The API scores each verified run's input log from 0 to 100
+  against limits of human hands (key changes on a fixed beat, one-tick presses, steering speed). It
+  only flags: the score is stored and sent to the lake, and never rejects a run, moves its rank, or
+  reaches a client. New lake column `bot_score`, dbt model `bot_flags`, `make ai-bots`, ADR 0011. The
+  false positive rate is unmeasured, because there were no human runs yet.
 - Phase 4c, the AI pilot in the browser. Watch the AI and Race the AI on the title screen. The
   trained policy runs as a small TypeScript forward pass in the simulation worker (no ONNX Runtime
   Web, no CSP change), from weights exported out of `pilot-v1.onnx`. A contract fixture proves the

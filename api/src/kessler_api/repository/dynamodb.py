@@ -5,7 +5,7 @@ Items
     Session  pk=SESSION#<id>  sk=META  seed, createdAt, expiresAt, ttl, raceRunId?, runId?
     Stats    pk=STATS#global   sk=META  numeric counters, one attribute each (stats.py)
     Run      pk=RUN#<id>      sk=META  seed, playerName, score, wave, ticks, finalHash, inputsDigest,
-                                       inputs (packed binary), createdMs, ranked, raceRunId?,
+                                       inputs (packed binary), createdMs, ranked, raceRunId?, botScore?,
                                        gsi1pk=LEADERBOARD and gsi1sk (ranked runs only)
 
 GSI ``gsi1`` (gsi1pk, gsi1sk) is sparse. Only ranked runs carry its keys, so querying partition
@@ -105,6 +105,7 @@ class DynamoRepository:
             "createdMs": run.created_ms,
             "ranked": run.ranked,
             "raceRunId": run.race_run_id,
+            "botScore": run.bot_score,
         }
         if run.ranked:
             item["gsi1pk"] = LEADERBOARD
@@ -206,4 +207,5 @@ class DynamoRepository:
             ranked=bool(d.get("ranked", "gsi1pk" in d)),
             race_run_id=d.get("raceRunId"),
             inputs=inputs,
+            bot_score=int(d["botScore"]) if "botScore" in d else None,
         )

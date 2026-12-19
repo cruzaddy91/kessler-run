@@ -29,6 +29,7 @@ select
     thrust_ticks,
     fire_ticks,
     turn_ticks,
-    replay_ms
+    replay_ms,
+    bot_score
 from ranked
 where delivery_rank = 1

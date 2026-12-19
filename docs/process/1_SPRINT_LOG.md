@@ -188,6 +188,27 @@ Work completed, in order:
 | Tests for it | `e2e/theme.spec.ts` measures contrast and size on eight screens; `palette.test.ts` checks the words drawn on the canvas; a new end-to-end test plays Watch the AI to its end screen |
 | Docs | ADR 0010, `ai/README.md`, README roadmap, CHANGELOG, this entry |
 
+## Phase 4d, a bot score on submitted runs, 2026-12-19
+
+- **Started.** Phase 4c merged (acb249d); Addy asked for 4d.
+- **Type.** Additive. Branch `feat/phase-4d-anomaly-detection`. One API module, one nullable lake
+  column, one dbt model. No change to the simulation, the site, the API contract, or dependencies.
+- **Rollback.** Revert the squash commit. Stored `botScore` values and the extra lake column are harmless.
+- **Goal.** Our own bots are flagged, nothing a player sees changes, and `make verify` is green.
+- **Status.** Built on the branch. Not pushed. `infra/lake` still needs an apply for the new column.
+
+Work completed, in order:
+
+| Step | Result |
+| --- | --- |
+| Found | The live API had 0 verified runs, so there are no human runs to train on or to measure false positives with |
+| Changed from the plan | Limits of human hands instead of an Isolation Forest; reaction time and input entropy left out. Reasons in ADR 0011 |
+| Scorer | `botscore.py`, standard library only: beat, blips, steering; the largest is the score; 63 ms in the worst case |
+| Bots | 500 fresh games for each of 6 kinds: 100% of undisguised bots flagged, 98.6% and 95.8% of two disguises, 0% of the slow-handed one, which scores only 6,529 points |
+| API and lake | Stored on the run, logged, and sent as `bot_score`; tests prove it stays out of every response and a flagged run still ranks |
+| dbt | `bot_flagged` on `fct_runs`, daily `bot_flags`, range test, sample data with unjudged runs |
+| Docs | ADR 0011, package READMEs, README roadmap, CHANGELOG, this entry |
+
 ## Open
 
 - Create the GitHub repo, first push, apply the ruleset, set the four repository variables
