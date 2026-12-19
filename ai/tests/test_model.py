@@ -45,3 +45,13 @@ def test_model_plays_a_replayable_run() -> None:
     replayed = replay(10_000, inputs)
     assert replayed.final_hash == final_hash
     assert replayed.score == score
+
+
+def test_browser_weights_and_contract_fixture_are_current() -> None:
+    pytest.importorskip("onnxruntime")
+    import subprocess
+    import sys
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "export_web.py"
+    r = subprocess.run([sys.executable, str(script), "--check"], capture_output=True, text=True, check=False)  # noqa: S603
+    assert r.returncode == 0, r.stderr or r.stdout

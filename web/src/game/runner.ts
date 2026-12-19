@@ -20,6 +20,7 @@ import {
   step,
   TICK_HZ,
 } from '../sim/index.ts'
+import { createAiPilot } from '../ai/pilot.ts'
 import type { GhostView, RunRecord } from './protocol.ts'
 
 export const TICK_MS = 1000 / TICK_HZ
@@ -27,7 +28,8 @@ const EPSILON_MS = 1e-6
 /** At most this many ticks per advance call; older backlog is dropped. */
 export const MAX_CATCH_UP = 8
 
-export type Mode = 'play' | 'demo'
+/** play: the player flies. demo: the scripted pilot, title screen. watch: the trained AI pilot flies. */
+export type Mode = 'play' | 'demo' | 'watch'
 
 /**
  * A ghost in a ghost race: another player's recorded run on the same seed, stepped one tick for every
@@ -93,7 +95,7 @@ export class Runner {
     this.state = createInitialState(seed)
     this.prevShipAngle = this.state.ship.angle
     this.recorder = new InputRecorder(seed)
-    this.pilot = mode === 'demo' ? createPilot(seed ^ 0x9e3779b9, 5) : null
+    this.pilot = mode === 'demo' ? createPilot(seed ^ 0x9e3779b9, 5) : mode === 'watch' ? createAiPilot() : null
     this.ghost = mode === 'play' && ghost && ghost.length > 0 ? new Ghost(seed, ghost) : null
   }
 
@@ -129,14 +131,16 @@ export class Runner {
       let bits = 0
       if (playing) bits = this.pilot ? this.pilot(this.state) : this.held | this.pulse
       this.pulse = 0
-      // Only ticks that can change the outcome are recorded; the post-game drift is not.
-      if (playing && this.mode === 'play') this.recorder.push(bits)
+      // Only ticks that can change the outcome are recorded; the post-game drift is not. A watched AI
+      // game is recorded too, so its result reads like any run (it is never submitted).
+      const recorded = this.mode !== 'demo'
+      if (playing && recorded) this.recorder.push(bits)
       this.prevShipAngle = this.state.ship.angle
       this.state = step(this.state, bits)
       this.ghost?.step()
       events.push(...this.state.events)
       steps += 1
-      if (this.mode === 'play' && !this.reported && this.state.phase === PHASE.GAME_OVER) {
+      if (recorded && !this.reported && this.state.phase === PHASE.GAME_OVER) {
         this.reported = true
         over = this.record()
       }

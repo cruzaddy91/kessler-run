@@ -174,3 +174,20 @@ def test_claims_past_the_hard_cap_fail_validation(client: TestClient) -> None:
     r = client.post("/v1/runs", json=IDLE.body(s["sessionId"], ticks=72_001, inputs=[[0, 72_001]]))
     assert r.status_code == 422
     assert error_code(r) == "invalid_request"
+
+
+def test_ai_flagged_run_is_refused_and_leaves_the_session_unused(client: TestClient) -> None:
+    s = new_session(client)
+    r = client.post("/v1/runs", json={**IDLE.body(s["sessionId"]), "pilot": "ai"})
+    assert r.status_code == 403
+    assert error_code(r) == "ai_run_refused"
+    assert client.get("/v1/leaderboard").json()["entries"] == []
+    # The same run, flown by a person, still verifies on that session.
+    ok = client.post("/v1/runs", json={**IDLE.body(s["sessionId"]), "pilot": "human"})
+    assert ok.status_code == 201, ok.text
+
+
+def test_unknown_pilot_value_is_a_validation_error(client: TestClient) -> None:
+    s = new_session(client)
+    r = client.post("/v1/runs", json={**IDLE.body(s["sessionId"]), "pilot": "robot"})
+    assert r.status_code == 422

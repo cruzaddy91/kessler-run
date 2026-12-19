@@ -68,4 +68,11 @@ run in `mlruns/` (gitignored). The shipped model, its SHA-256, and its card are 
 | `train.py` | PPO on 8 environments from one YAML config, logged to MLflow |
 | `export.py` | Actor only to ONNX (opset 18), then PyTorch versus ONNX Runtime parity on real play |
 | `evaluate.py` | 100 fixed seeds to 72,000 ticks: random, scripted, and trained pilot, side by side |
-| `policy.py` | Loads the ONNX file and turns an observation into an action, the way 4c will |
+| `policy.py` | Loads the ONNX file and turns an observation into an action |
+
+## The browser copy (4c)
+
+`uv run --group train python scripts/export_web.py` writes `web/src/ai/pilot-v1.weights.json` and
+`fixtures/ai/pilot-v1-contract.json` from the shipped ONNX file; `--check` fails when either is stale.
+The TypeScript side is in `web/src/ai/`; why it is shaped that way is
+[ADR 0010](../docs/adr/0010-ai-pilot-in-the-browser.md).

@@ -14,7 +14,7 @@ export type Snapshot = {
   bullets: number
   muted: boolean
   ship: { x: number; y: number; vx: number; vy: number; angle: number; alive: number } | null
-  game: 'ranked' | 'race' | 'unranked'
+  game: 'ranked' | 'race' | 'unranked' | 'watch' | 'ai-race'
   seed: number | null
   ghost: { tick: number; score: number; phase: number; alive: number; x: number; y: number } | null
 }
