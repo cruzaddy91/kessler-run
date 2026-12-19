@@ -57,6 +57,11 @@ All notable changes to this project are recorded here. The format follows
   projection and an Athena workgroup that caps scans). A dbt project in `analytics/` models them,
   tested on DuckDB with `make test-dbt`. ADR 0007. Firehose is optional (`enable_firehose`), because it needs a Paid Plan account; until then the API writes JSON lines straight to S3 and Athena reads `events_raw`.
 
+- Phase 4a, the AI pilot's training environment. `ai/` (`kessler_ai`) is a Gymnasium environment,
+  `KesslerRun-v0`, over the same simulation the API verifies with: a 4-part action held for 4 ticks,
+  an 87-value ship-relative observation, and a score-based reward. Every input log it produces
+  replays to the same hash and score. `make test-ai`, `make ai-rollout`, CI step, ADR 0008.
+
 ### Changed
 
 - `vite preview` sends the production Content Security Policy (CSP), so end-to-end tests run under
