@@ -1,0 +1,30 @@
+# The full training run. Every seed is fixed, so the same config on the same lockfile retrains the
+# same model on the same machine (thread scheduling across machines can still differ slightly).
+run_name: ppo-v1
+seed: 7
+total_timesteps: 3000000   # decisions, not ticks (frame_skip ticks each)
+n_envs: 8
+vec_env: subproc
+torch_threads: 1
+env:
+  frame_skip: 4
+  max_ticks: 72000
+  death_penalty: 3.0       # reward units; debris pays 0.25 to 1.0 (25 to 100 points)
+  step_bonus: 0.0
+policy:
+  net_arch: [64, 64]       # small on purpose: the browser runs it every 4 ticks
+ppo:
+  learning_rate: 0.0003
+  n_steps: 1024
+  batch_size: 2048
+  n_epochs: 10
+  gamma: 0.995
+  gae_lambda: 0.95
+  clip_range: 0.2
+  ent_coef: 0.01
+  vf_coef: 0.5
+  max_grad_norm: 0.5
+eval:
+  seeds: 100
+  workers: 6
+  parity_samples: 2000

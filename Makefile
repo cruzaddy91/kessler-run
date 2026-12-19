@@ -5,7 +5,7 @@ STACKS := infra/bootstrap infra/lake infra/api infra/site
 PY_PACKAGES := sim-py api analytics ai
 
 .PHONY: help web-install dev lint-web typecheck test-web build e2e e2e-browsers fixtures \
-	py-sync lint-py fmt-py test-sim test-api test-ai ai-rollout openapi bench api-dev lambda-zip \
+	py-sync lint-py fmt-py test-sim test-api test-ai test-ai-train ai-rollout ai-train ai-eval openapi bench api-dev lambda-zip \
 	test-dbt lint-infra fmt-infra deploy smoke smoke-api verify clean
 
 help:
@@ -24,7 +24,10 @@ help:
 	@echo "make test-sim     -- Python sim tests: golden contract, numerics, Node oracle cross-check"
 	@echo "make test-api     -- API tests on the memory repository and on DynamoDB through moto"
 	@echo "make test-ai      -- AI pilot environment tests, including the replay contract (Phase 4)"
+	@echo "make test-ai-train -- smoke PPO run: train 2,048 steps, ONNX export, parity check, eval, MLflow"
 	@echo "make ai-rollout   -- random-policy rollouts: environment throughput and the baseline score"
+	@echo "make ai-train     -- full PPO training run (configs/ppo.yaml), tracked in ai/mlruns (minutes)"
+	@echo "make ai-eval      -- score random play and the scripted pilot on the 100 evaluation seeds"
 	@echo "make openapi      -- regenerate api/openapi.json from the FastAPI app"
 	@echo "make test-dbt      -- dbt models and tests on sample Parquet (DuckDB); also proves the tests fail on bad data"
 	@echo "make bench        -- replay benchmark that justifies the run-length cap"
@@ -92,8 +95,22 @@ test-api: py-sync
 test-ai: py-sync
 	cd ai && uv run --locked pytest -q
 
+# The train group (PyTorch CPU, Stable-Baselines3, MLflow, ONNX) is only for these targets and CI's
+# smoke run; the environment tests above never install it.
+test-ai-train: py-sync
+	cd ai && uv run --locked --group train pytest -q tests/test_train_smoke.py tests/test_model.py
+
 ai-rollout: py-sync
 	cd ai && uv run --locked python scripts/rollout.py
+
+# caffeinate keeps a Mac awake for the run; elsewhere it is left out.
+KEEP_AWAKE := $(shell command -v caffeinate >/dev/null 2>&1 && echo caffeinate -i)
+
+ai-train: py-sync
+	cd ai && $(KEEP_AWAKE) uv run --locked --group train python -m kessler_ai.train --config configs/ppo.yaml
+
+ai-eval: py-sync
+	cd ai && uv run --locked --group train python -m kessler_ai.evaluate
 
 # dbt on sample Parquet through DuckDB: the models and tests must pass on good data, and the tests must
 # fail on deliberately corrupt data, which proves they can fail.
@@ -133,7 +150,7 @@ smoke:
 smoke-api:
 	scripts/smoke-api.sh "$$(terraform -chdir=infra/site output -raw url)"
 
-verify: lint-web typecheck test-web build lint-py test-sim test-api test-ai test-dbt lint-infra
+verify: lint-web typecheck test-web build lint-py test-sim test-api test-ai test-ai-train test-dbt lint-infra
 	@echo "verify OK"
 
 clean:

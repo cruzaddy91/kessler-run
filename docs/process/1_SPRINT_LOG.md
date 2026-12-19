@@ -142,6 +142,30 @@ Work completed, in order:
 | Rollout | 20 random episodes: 26,000 decisions a second on one core, mean score 5,831, 20 of 20 logs replay to the same hash and score |
 | Docs | ADR 0008, `ai/README.md`, README roadmap, CHANGELOG, this entry |
 
+## Phase 4b, PPO training and MLflow, 2026-12-19
+
+- **Started.** Phase 4a merged (a47e5f7); Addy asked for 4b.
+- **Type.** Additive. Branch `feat/phase-4b-ppo`. New modules and a `train` dependency group in `ai/`;
+  no change to the simulation, the API, the site, or infrastructure. **Nothing deployed.**
+- **Rollback.** Delete the branch, or remove the 4b modules, `ai/models/`, the train group, and its
+  Makefile and CI lines.
+- **Goal.** A trained pilot that beats random play, measured against the scripted pilot, tracked in
+  MLflow, shipped as a small ONNX file with proven parity, and `make verify` green.
+
+Work completed, in order:
+
+| Step | Result |
+| --- | --- |
+| Baseline | `web/src/sim/pilot.ts` ported to `kessler_ai.pilot`; it regenerates `pilot-steady` and `pilot-reckless-game-over` bit for bit |
+| Dependencies | torch 2.15.0, stable-baselines3 2.9.2, mlflow 3.18.0, onnx 1.23.2, onnxscript 0.7.2, onnxruntime 1.32.0, pyyaml 6.0.4, exact pins, all older than the 14-day rule; Linux torch from the PyTorch CPU index (the default wheel pulled 15 CUDA packages) |
+| Found | MLflow 3.18 refuses the plain-file store, so the store is SQLite (needs full `mlflow`, not skinny); the TorchScript ONNX exporter is deprecated, so export uses the torch.export path with onnxscript |
+| Training | `configs/ppo.yaml`: 3,000,000 decisions on 8 environments in 317 seconds, about 9,600 decisions a second |
+| Parity | 2,000 observations from real play: largest logit difference 2.4e-6, 100% identical actions |
+| Evaluation | 100 fixed seeds: PPO mean 47,395 (p10 26,588), scripted 33,561 (p10 7,475), random 5,863. PPO dies in every game at about 17,600 ticks; the scripted pilot reaches the cap in 91% |
+| Model | `ai/models/pilot-v1.onnx`, 49,434 bytes, SHA-256 in the card and a `.sha256` file; a test checks the hash and that it plays a replayable run |
+| CI | `make test-ai-train`: 2,048-step smoke run through train, export, parity, evaluation, and MLflow, plus the model test |
+| Docs | ADR 0009, model card, `ai/README.md`, README roadmap, CHANGELOG, this entry |
+
 ## Open
 
 - Create the GitHub repo, first push, apply the ruleset, set the four repository variables

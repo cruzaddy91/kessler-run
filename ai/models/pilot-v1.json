@@ -1,0 +1,47 @@
+{
+ "run_id": "093cae68446b41249088ecccb48bee5a",
+ "run_name": "ppo-v1",
+ "git_commit": "a47e5f7",
+ "onnx_sha256": "5ed74c8df627dc8a423a4af0e9557793306b60c0d311b60917c19e3dc5bc30fd",
+ "onnx_bytes": 49434,
+ "opset": 18,
+ "train_seconds": 316.5,
+ "parity": {
+  "max_abs_diff": 2.384185791015625e-06,
+  "action_agreement": 1.0,
+  "samples": 2000.0
+ },
+ "eval": {
+  "random": {
+   "episodes": 100,
+   "score_mean": 5863.25,
+   "score_median": 5237.5,
+   "score_p10": 2900.0,
+   "score_max": 13325.0,
+   "survival_ticks_mean": 11800.3,
+   "wave_mean": 2.84,
+   "game_over_rate": 1.0
+  },
+  "scripted": {
+   "episodes": 100,
+   "score_mean": 33561.25,
+   "score_median": 37175.0,
+   "score_p10": 7475.0,
+   "score_max": 68650.0,
+   "survival_ticks_mean": 70930.66,
+   "wave_mean": 8.33,
+   "game_over_rate": 0.09
+  },
+  "onnx": {
+   "episodes": 100,
+   "score_mean": 47394.5,
+   "score_median": 48825.0,
+   "score_p10": 26587.5,
+   "score_max": 86800.0,
+   "survival_ticks_mean": 17566.31,
+   "wave_mean": 11.23,
+   "game_over_rate": 1.0
+  }
+ },
+ "note": "git_commit is the base commit; the training code was the uncommitted feat/phase-4b-ppo tree on top of it"
+}
