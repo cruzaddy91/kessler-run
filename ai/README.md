@@ -3,7 +3,7 @@
 The Kessler Run AI pilot (Phase 4). It holds `KesslerEnv`, a [Gymnasium](https://gymnasium.farama.org)
 environment over the deterministic simulation in [`sim-py`](../sim-py) (4a), and the Proximal Policy
 Optimization (PPO) training that turns it into a pilot, tracked in MLflow and shipped as ONNX (4b).
-The pilot in the browser (4c) and anomaly detection on submitted runs (4d) build on both. Why it is
+The pilot in the browser (4c) and the bot score on submitted runs (4d) build on both. Why it is
 shaped this way: [ADR 0008](../docs/adr/0008-ai-pilot-environment.md) and
 [ADR 0009](../docs/adr/0009-ppo-training-mlflow-onnx.md).
 
@@ -76,3 +76,9 @@ run in `mlruns/` (gitignored). The shipped model, its SHA-256, and its card are 
 `fixtures/ai/pilot-v1-contract.json` from the shipped ONNX file; `--check` fails when either is stale.
 The TypeScript side is in `web/src/ai/`; why it is shaped that way is
 [ADR 0010](../docs/adr/0010-ai-pilot-in-the-browser.md).
+
+## Bots for the bot score (4d)
+
+`make ai-bots` flies the scripted, random, and trained pilots, plus three disguised versions of the
+trained one, and reports how many the API's bot score flags. The results and their limits are in
+[ADR 0011](../docs/adr/0011-bot-score-on-submitted-runs.md).

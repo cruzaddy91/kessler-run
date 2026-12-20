@@ -48,6 +48,7 @@ COLUMNS: dict[str, str] = {
     "fire_ticks": "int",
     "turn_ticks": "int",
     "replay_ms": "double",
+    "bot_score": "int",
 }
 
 Record = dict[str, Any]
@@ -83,6 +84,7 @@ def run_verified_record(
     ticks: int,
     mix: dict[str, int],
     replay_ms: float,
+    bot_score: int | None,
 ) -> Record:
     return _record(
         "run_verified",
@@ -96,6 +98,7 @@ def run_verified_record(
         fire_ticks=mix["fire"],
         turn_ticks=mix["turn"],
         replay_ms=replay_ms,
+        bot_score=bot_score,
     )
 
 

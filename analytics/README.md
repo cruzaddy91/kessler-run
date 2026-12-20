@@ -6,7 +6,7 @@ dbt models over the Kessler Run gameplay lake ([ADR 0007](../docs/adr/0007-gamep
 | :-- | :-- |
 | `schema/events_v1.json` | The record contract the API, Glue, and dbt must agree on |
 | `models/staging` | `stg_events` (deduplicated), `stg_client_events`, `stg_verified_runs` |
-| `models/marts` | `fct_runs`, `daily_activity`, `screen_funnel`, `wave_distribution` |
+| `models/marts` | `fct_runs`, `daily_activity`, `screen_funnel`, `wave_distribution`, `bot_flags` ([ADR 0011](../docs/adr/0011-bot-score-on-submitted-runs.md)) |
 | `tests` | Singular tests: possible numbers, fields per kind, no future dates, reconciliation |
 | `seed/make_sample.py` | Deterministic sample Parquet in the layout Firehose writes |
 

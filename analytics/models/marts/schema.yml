@@ -8,6 +8,14 @@ models:
         data_tests: [unique, not_null]
       - name: ranked
         data_tests: [not_null]
+      - name: bot_score
+        description: 0 (nothing unusual) to 100 (no hand does this). Null means not judged, not human.
+
+  - name: bot_flags
+    description: How many verified runs each UTC day look like a program flew them (ADR 0011). A flag is a question, not a verdict.
+    columns:
+      - name: occurred_date
+        data_tests: [unique, not_null]
 
   - name: daily_activity
     description: One row per UTC day with any activity.

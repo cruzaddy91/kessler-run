@@ -5,7 +5,7 @@ STACKS := infra/bootstrap infra/lake infra/api infra/site
 PY_PACKAGES := sim-py api analytics ai
 
 .PHONY: help web-install dev lint-web typecheck test-web build e2e e2e-browsers fixtures \
-	py-sync lint-py fmt-py test-sim test-api test-ai test-ai-train ai-rollout ai-train ai-eval openapi bench api-dev lambda-zip \
+	py-sync lint-py fmt-py test-sim test-api test-ai test-ai-train ai-rollout ai-train ai-eval ai-bots openapi bench api-dev lambda-zip \
 	test-dbt lint-infra fmt-infra deploy smoke smoke-api verify clean
 
 help:
@@ -28,6 +28,7 @@ help:
 	@echo "make ai-rollout   -- random-policy rollouts: environment throughput and the baseline score"
 	@echo "make ai-train     -- full PPO training run (configs/ppo.yaml), tracked in ai/mlruns (minutes)"
 	@echo "make ai-eval      -- score random play and the scripted pilot on the 100 evaluation seeds"
+	@echo "make ai-bots      -- fly 200 games with each kind of bot and report how many the API's bot score flags"
 	@echo "make openapi      -- regenerate api/openapi.json from the FastAPI app"
 	@echo "make test-dbt      -- dbt models and tests on sample Parquet (DuckDB); also proves the tests fail on bad data"
 	@echo "make bench        -- replay benchmark that justifies the run-length cap"
@@ -111,6 +112,9 @@ ai-train: py-sync
 
 ai-eval: py-sync
 	cd ai && uv run --locked --group train python -m kessler_ai.evaluate
+
+ai-bots: py-sync
+	cd ai && $(KEEP_AWAKE) uv run --locked --group train python scripts/eval_bot_score.py
 
 # dbt on sample Parquet through DuckDB: the models and tests must pass on good data, and the tests must
 # fail on deliberately corrupt data, which proves they can fail.

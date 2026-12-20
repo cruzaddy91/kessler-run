@@ -22,3 +22,5 @@ vars:
   # events_raw while the API writes JSON straight to S3 (no Firehose); events once Firehose writes Parquet.
   # infra/lake prints the right one: terraform -chdir=../infra/lake output -raw events_table
   lake_events_table: events_raw
+  # A run with this bot score or more counts as flagged. Equal to FLAG_AT in kessler_api/botscore.py (tested).
+  bot_flag_at: 50

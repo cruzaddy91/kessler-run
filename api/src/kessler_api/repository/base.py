@@ -39,6 +39,9 @@ class Run:
     race_run_id: str | None = None
     inputs: list[list[int]] = field(default_factory=list)
     """Canonical RLE pairs. Empty when loaded from the leaderboard index, which does not project them."""
+    bot_score: int | None = None
+    """0 to 100 (botscore.py). None when the run had too little input to judge, predates Phase 4d, or
+    was loaded from the leaderboard index."""
 
 
 class SessionConflictError(Exception):

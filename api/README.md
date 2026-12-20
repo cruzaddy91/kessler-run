@@ -18,6 +18,10 @@ in [ADR 0004](../docs/adr/0004-server-side-replay-verification.md) and the stora
 Every error has one shape, `{"error": {"code", "message", "requestId", "details"?}}`. Validation
 errors list where the problem is but never echo the input back.
 
+Each accepted run also gets a private bot score from its input log (`botscore.py`,
+[ADR 0011](../docs/adr/0011-bot-score-on-submitted-runs.md)). It is stored for analysis and never
+changes the answer, the rank, or anything a client can read.
+
 ## Layout
 
 ```mermaid
@@ -27,6 +31,7 @@ flowchart LR
   APP --> MW[middleware.py<br/>request id, body limit, access log]
   APP --> SVC[service.py<br/>verify, rank, race]
   SVC --> SIM[kessler_sim.replay]
+  SVC --> BOT[botscore.py<br/>flag only]
   SVC --> REPO{repository}
   REPO --> MEM[memory.py<br/>local and E2E]
   REPO --> DDB[dynamodb.py<br/>single table]
@@ -48,7 +53,7 @@ flowchart LR
 
 ```bash
 uv sync --locked
-uv run pytest -q            # 147 tests, memory and DynamoDB (moto)
+uv run pytest -q            # 223 tests, memory and DynamoDB (moto)
 make -C .. api-dev          # http://127.0.0.1:8787, `make dev` proxies /v1 to it
 make -C .. lambda-zip       # build/lambda/kessler-run-api.zip for arm64 Lambda
 ```

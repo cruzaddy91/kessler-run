@@ -11,6 +11,7 @@ select
     thrust_ticks,
     fire_ticks,
     turn_ticks,
-    replay_ms
+    replay_ms,
+    bot_score
 from {{ ref('stg_events') }}
 where kind = 'run_verified'

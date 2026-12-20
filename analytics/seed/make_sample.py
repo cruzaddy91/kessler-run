@@ -54,6 +54,8 @@ def rows(rng: random.Random, corrupt: bool) -> list[dict]:
                     "fire_ticks": rng.randint(0, ticks),
                     "turn_ticks": rng.randint(0, ticks),
                     "replay_ms": round(rng.uniform(5, 90), 1),
+                    # Every seventh run has too little input to judge; a few of the rest look like bots.
+                    "bot_score": None if i % 7 == 0 else rng.choice([0, 0, 0, 12, 35, 67, 100]),
                 }
             )
             out.append(
@@ -79,6 +81,7 @@ def rows(rng: random.Random, corrupt: bool) -> list[dict]:
                 "fire_ticks": 1,
                 "turn_ticks": 1,
                 "replay_ms": 1.0,
+                "bot_score": 101,
             }
         )
         out.append(base("client_event", ms(DAYS[0], 9001)) | {"event_name": "screen_view", "screen": "<script>"})

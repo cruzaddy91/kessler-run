@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 from kessler_sim import hash_hex, replay
 
 from . import codec, lake, stats
+from .botscore import bot_score
 from .config import Settings
 from .errors import ApiError
 from .models import (
@@ -140,6 +141,8 @@ class Service:
             raise ApiError(422, *problem)
 
         ranked = session.race_run_id is None
+        # Recorded for analysis only. It never rejects a run, moves its rank, or appears in a response.
+        suspicion = bot_score(pairs)
         run = Run(
             run_id=secrets.token_urlsafe(12),
             session_id=session.session_id,
@@ -154,6 +157,7 @@ class Service:
             ranked=ranked,
             race_run_id=session.race_run_id,
             inputs=pairs,
+            bot_score=suspicion,
         )
         try:
             self.repo.commit_run(run, now)
@@ -173,6 +177,7 @@ class Service:
                 "score": run.score,
                 "ranked": ranked,
                 "replayMs": replay_ms,
+                "botScore": suspicion,
             },
         )
         self.sink.put(
@@ -185,6 +190,7 @@ class Service:
                 ticks=total,
                 mix=stats.input_mix(pairs),
                 replay_ms=replay_ms,
+                bot_score=suspicion,
             )
         )
         return self._run_out(run), True
